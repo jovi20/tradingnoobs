@@ -61,7 +61,7 @@ const emptyTruthNarrativeForm: LifecycleNarrativeDraft = {
 }
 
 export default function PositionDetailPage() {
-    const { token } = useAuth()
+    const { token, user } = useAuth()
     const router = useRouter()
     const params = useParams()
     const positionId = params.id as string
@@ -155,7 +155,7 @@ export default function PositionDetailPage() {
             await positionsAPI.updateBatch(token, editingBatch.routeId, {
                 price: editForm.price,
                 quantity: editForm.quantity,
-                time: new Date(editForm.time).toISOString(),
+                time: editForm.time,
                 reason: editForm.reason,
                 confidence: editForm.confidence
             })
@@ -723,6 +723,7 @@ export default function PositionDetailPage() {
                             <div>
                                 <label className="block text-sm font-medium mb-1">成交时间</label>
                                 <DateTimePicker
+                                    timeZone={user?.timezone}
                                     value={editForm.time}
                                     onChange={(val) => setEditForm({ ...editForm, time: val })}
                                 />

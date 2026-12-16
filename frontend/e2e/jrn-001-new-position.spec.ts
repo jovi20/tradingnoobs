@@ -413,3 +413,74 @@ test('non-ASCII is rejected and a duplicate-OPEN race recovers into ADD', async 
     expect(unexpectedRequests).toEqual([])
     await expectNoHorizontalOverflow(page)
 })
+
+test.describe('trade time with a UTC device and Shanghai profile', () => {
+    test.use({ timezoneId: 'UTC' })
+
+    for (const edit of [false, true]) {
+        test(edit ? 'OPEN uses the edited profile minute' : 'OPEN preserves the exact instant on confirmation', async ({ page }) => {
+            const instant = '2026-07-17T16:15:37.456Z'
+            await page.clock.setFixedTime(new Date(instant))
+            const writes: Record<string, unknown>[] = []
+            await installApi(page, async (route, url) => {
+                if (url.pathname === '/api/positions/check/open') {
+                    await fulfillJson(route, null)
+                    return true
+                }
+                if (url.pathname !== '/api/positions' || route.request().method() !== 'POST') return false
+                writes.push(route.request().postDataJSON())
+                await fulfillJson(route, existingPosition, 201)
+                return true
+            })
+            await page.goto('/positions/new')
+            await fillTradeFields(page, 'BTC/USD')
+            const trigger = page.getByRole('button', { name: /入场时间.*Asia\/Shanghai/ })
+            await expect(trigger).toContainText('2026-07-18 00:15')
+            await trigger.click()
+            const dialog = page.getByRole('dialog', { name: '选择日期和时间' })
+            const time = dialog.getByLabel('时间', { exact: true })
+            await expect(time).toHaveValue('00:15')
+            await time.fill('12:34')
+            await dialog.getByText('取消', { exact: true }).click()
+            await trigger.click()
+            await expect(time).toHaveValue('00:15')
+            if (edit) {
+                await dialog.getByRole('button', { name: /2026年7月17日/ }).click()
+                await time.fill('09:30')
+            }
+            await dialog.getByText('确认', { exact: true }).click()
+            if (edit) await expect(trigger).toContainText('2026-07-17 09:30')
+            await page.getByRole('button', { name: '创建交易', exact: true }).click()
+            await expect.poll(() => writes.length).toBe(1)
+            expect(writes[0].entry_time).toBe(edit ? '2026-07-17T09:30' : instant)
+        })
+    }
+    for (const [type, quantity] of [['ADD', '1'], ['REDUCE', '1'], ['CLOSE', '2.5']]) {
+        test(type + ' submits the selected trade time', async ({ page }) => {
+            const instant = '2026-07-17T01:15:37.456Z'
+            await page.clock.setFixedTime(new Date(instant))
+            const writes: unknown[] = []
+            await installApi(page, async (route, url) => {
+                if (url.pathname !== `/api/trading-positions/${existingPosition.truth_position_public_id}/events`) return false
+                writes.push(route.request().postDataJSON())
+                await fulfillJson(route, lifecycleResponse, 201)
+                return true
+            })
+            const path = `/positions/${existingPosition.public_id}/add-batch`
+            await page.goto(path + (type === 'ADD' ? '' : '?type=EXIT'))
+            await page.getByRole('button', { name: /2026-07-17 09:15 Asia\/Shanghai/ }).click()
+            const picker = page.getByRole('dialog', { name: '选择日期和时间' })
+            if (type === 'ADD') await picker.getByLabel('时间', { exact: true }).fill('09:45')
+            await picker.getByText('确认', { exact: true }).click()
+            const fields = page.getByRole('spinbutton')
+            await fields.nth(0).fill('120')
+            await fields.nth(1).fill(quantity)
+            await page.getByRole('button', { name: /^确认(加仓|减仓|平仓)$/ }).click()
+            await expect.poll(() => writes.length).toBe(1)
+            expect(writes[0]).toMatchObject({
+                event_type: type,
+                occurred_at: type === 'ADD' ? '2026-07-17T09:45' : instant,
+            })
+        })
+    }
+})

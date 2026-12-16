@@ -168,6 +168,8 @@ Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public 
 
 当前模型仍集中在 `backend/models.py`。模型拆分在会计和 truth/legacy 语义稳定前保持 `DEFERRED_BY_SCOPE`；以后执行时仍需保持 `from models import ...` 兼容路径。
 
+手工开仓、加仓、减仓和平仓按用户设置的 IANA 时区显示和编辑成交时间。直接确认原时间保留完整时间戳和原有精度。修改日期或分钟后，前端提交该时区的本地时间，由 API 转为 UTC，并拒绝夏令时切换中不存在或重复的时间。
+
 ### 6.1 Truth / 新主路径
 
 | 实体 | 当前作用 |

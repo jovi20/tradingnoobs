@@ -1,43 +1,42 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, setHours, setMinutes } from 'date-fns'
+import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
 
+import { tradeTimeMinute } from '@/lib/journal-time'
+
 interface DateTimePickerProps {
-    value: string // ISO string
+    timeZone: string | undefined
+    value: string // Absolute instant or an edited profile-local minute
     onChange: (value: string) => void
     label?: string
     required?: boolean
 }
 
-export default function DateTimePicker({ value, onChange, label, required }: DateTimePickerProps) {
+export default function DateTimePicker({ value, onChange, label, required, timeZone }: DateTimePickerProps) {
     const [isOpen, setIsOpen] = useState(false)
-    const [currentMonth, setCurrentMonth] = useState<Date>(value ? new Date(value) : new Date())
-    const [selectedDate, setSelectedDate] = useState<Date>(value ? new Date(value) : new Date())
-    const [timeValue, setTimeValue] = useState(value ? format(new Date(value), 'HH:mm') : format(new Date(), 'HH:mm'))
+    const minute = timeZone ? tradeTimeMinute(value, timeZone) : ''
+    // Only use local Date objects at noon for calendar navigation, never for the trade time.
+    const [currentMonth, setCurrentMonth] = useState(() => new Date())
+    const [selectedDay, setSelectedDay] = useState('')
+    const [timeValue, setTimeValue] = useState('')
     const containerRef = useRef<HTMLDivElement>(null)
     const triggerId = useId()
     const timeInputId = useId()
-    const displayedValue = value
-        ? format(new Date(value), 'PPP p', { locale: zhCN })
-        : '未选择'
-    const triggerLabel = `${label || '日期和时间'}：${displayedValue}`
+    const displayedValue = timeZone ? minute.replace('T', ' ') : '请先在设置中确认时区'
+    const triggerLabel = [label || '日期和时间', displayedValue, timeZone].filter(Boolean).join(' ')
 
-    // Sync internal state when prop value changes
-    useEffect(() => {
-        if (!value) return
-
-        const syncTimer = window.setTimeout(() => {
-            const date = new Date(value)
-            setSelectedDate(date)
-            setCurrentMonth(date)
-            setTimeValue(format(date, 'HH:mm'))
-        }, 0)
-
-        return () => window.clearTimeout(syncTimer)
-    }, [value])
+    const togglePicker = () => {
+        if (!isOpen) {
+            const [day, time] = minute.split('T')
+            setCurrentMonth(new Date(day + 'T12:00:00'))
+            setSelectedDay(day)
+            setTimeValue(time)
+        }
+        setIsOpen(!isOpen)
+    }
 
     // Close on click outside
     useEffect(() => {
@@ -50,23 +49,12 @@ export default function DateTimePicker({ value, onChange, label, required }: Dat
         return () => document.removeEventListener('mousedown', handleClickOutside)
     }, [])
 
-    const handleDateClick = (date: Date) => {
-        const [hours, minutes] = timeValue.split(':').map(Number)
-        const newDate = setMinutes(setHours(date, hours), minutes)
-        setSelectedDate(newDate)
-    }
-
-    const handleTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const newTime = e.target.value
-        setTimeValue(newTime)
-        const [hours, minutes] = newTime.split(':').map(Number)
-        const newDate = setMinutes(setHours(selectedDate, hours), minutes)
-        setSelectedDate(newDate)
-    }
-
     const handleConfirm = () => {
-        const isoString = format(selectedDate, "yyyy-MM-dd'T'HH:mm")
-        onChange(isoString)
+        if (!timeValue) return
+        const next = selectedDay + 'T' + timeValue
+        // Keep the original offset, seconds and milliseconds on a no-op.
+        // For edits the API resolves profile-local time and rejects DST gaps/folds.
+        if (next !== minute) onChange(next)
         setIsOpen(false)
     }
 
@@ -78,6 +66,7 @@ export default function DateTimePicker({ value, onChange, label, required }: Dat
         end: endOfMonth(currentMonth)
     })
 
+    const today = isOpen && timeZone ? tradeTimeMinute(new Date().toISOString(), timeZone).slice(0, 10) : ''
     const startDay = startOfMonth(currentMonth).getDay()
     const emptyDays = Array(startDay).fill(null)
 
@@ -119,13 +108,14 @@ export default function DateTimePicker({ value, onChange, label, required }: Dat
             <div className="grid grid-cols-7 gap-1 mb-4">
                 {emptyDays.map((_, i) => <div key={`empty-${i}`} />)}
                 {days.map(day => {
-                    const isSelected = isSameDay(day, selectedDate)
-                    const isToday = isSameDay(day, new Date())
+                    const dayKey = format(day, 'yyyy-MM-dd')
+                    const isSelected = dayKey === selectedDay
+                    const isToday = dayKey === today
                     return (
                         <button
                             key={day.toISOString()}
                             type="button"
-                            onClick={() => handleDateClick(day)}
+                            onClick={() => setSelectedDay(dayKey)}
                             aria-label={format(day, 'yyyy年M月d日 EEEE', { locale: zhCN })}
                             aria-pressed={isSelected}
                             aria-current={isToday ? 'date' : undefined}
@@ -153,7 +143,7 @@ export default function DateTimePicker({ value, onChange, label, required }: Dat
                     id={`${timeInputId}-${surface}`}
                     type="time"
                     value={timeValue}
-                    onChange={handleTimeChange}
+                    onChange={e => setTimeValue(e.target.value)}
                     className="flex-1 input py-1 px-2 text-sm h-9"
                 />
             </div>
@@ -169,6 +159,7 @@ export default function DateTimePicker({ value, onChange, label, required }: Dat
                 </button>
                 <button
                     type="button"
+                    disabled={!timeValue}
                     onClick={handleConfirm}
                     className="flex-1 py-2 rounded-md text-sm bg-ink text-canvas font-medium hover:bg-ink-soft transition-colors"
                 >
@@ -191,17 +182,20 @@ export default function DateTimePicker({ value, onChange, label, required }: Dat
             <button
                 id={triggerId}
                 type="button"
-                onClick={() => setIsOpen(!isOpen)}
+                disabled={!timeZone}
+                onClick={togglePicker}
                 className="input group flex w-full cursor-pointer items-center justify-between text-left transition-colors hover:border-line-strong"
                 aria-label={triggerLabel}
                 aria-haspopup="dialog"
                 aria-expanded={isOpen}
             >
                 <span className={value ? 'text-ink' : 'text-ink-faint'}>
-                    {value ? format(new Date(value), 'PPP p', { locale: zhCN }) : '选择日期时间'}
+                    {displayedValue}
                 </span>
                 <CalendarIcon className="w-4 h-4 text-ink-faint group-hover:text-ink-muted transition-colors" />
             </button>
+
+            {timeZone && <p className="mt-1 text-xs text-ink-muted">个人时区 {timeZone}</p>}
 
             {/* Popover */}
             {isOpen && (

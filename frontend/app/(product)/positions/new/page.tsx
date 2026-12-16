@@ -144,7 +144,7 @@ function buildOpenIdentity(form: PositionIdentityInput): PositionOpenIdentity | 
 }
 
 export default function NewPositionPage() {
-    const { token } = useAuth()
+    const { token, user } = useAuth()
     const router = useRouter()
 
     const [accounts, setAccounts] = useState<TradingAccountViewModel[]>([])
@@ -786,6 +786,7 @@ export default function NewPositionPage() {
                     </div>
 
                     <DateTimePicker
+                        timeZone={user?.timezone}
                         label="入场时间"
                         required
                         value={form.entry_time}

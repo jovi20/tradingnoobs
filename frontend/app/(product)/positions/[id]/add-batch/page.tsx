@@ -21,7 +21,7 @@ const TRUTH_LIFECYCLE_REQUIRED_LABEL = '审计生命周期不可用'
 const TRUTH_LIFECYCLE_REQUIRED_REASON = '普通加仓和平仓必须写入审计生命周期；旧版批次写入已从产品入口关闭。'
 
 export default function AddBatchPage() {
-    const { token } = useAuth()
+    const { token, user } = useAuth()
     const router = useRouter()
     const params = useParams()
     const searchParams = useSearchParams()
@@ -271,6 +271,7 @@ export default function AddBatchPage() {
                     <div>
                         <label className="block text-sm font-medium mb-2">时间 *</label>
                         <DateTimePicker
+                            timeZone={user?.timezone}
                             value={form.time}
                             onChange={(val) => setForm({ ...form, time: val })}
                         />
