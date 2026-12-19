@@ -564,6 +564,54 @@ class DecisionPriceClientsTests(unittest.TestCase):
             self.assertEqual(outcome.split_status, "FETCH_FAILED")
             self.assertEqual(outcome.split_events, ())
 
+        # split_start_date widens Yahoo query period1 while keeping bars strictly in [start_date, end_date]
+        seen_period1: list[int] = []
+
+        def handler_split_window(request: httpx.Request) -> httpx.Response:
+            if request.url.host == "finnhub.io":
+                return httpx.Response(200, json=finnhub_ok)
+            p1 = int(request.url.params["period1"])
+            seen_period1.append(p1)
+            # Only return the 2026-01-08 split if period1 covers 2026-01-08 (1767830400)
+            if p1 <= 1767830400:
+                return httpx.Response(200, json=yahoo_split)
+            return httpx.Response(200, json=yahoo_ok)
+
+        with httpx.Client(transport=httpx.MockTransport(handler_split_window)) as client:
+            yahoo_only = fetch_yahoo_daily_bars(
+                "NVDA",
+                date(2026, 1, 12),
+                date(2026, 1, 13),
+                split_start_date=date(2026, 1, 5),
+                split_end_date=date(2026, 1, 14),
+                client=client,
+                now=now,
+            )
+            self.assertEqual(yahoo_only.status, FetchStatus.OK)
+            self.assertEqual([b.trading_date for b in yahoo_only.bars], [date(2026, 1, 12), date(2026, 1, 13)])
+            self.assertEqual(len(yahoo_only.split_events), 1)
+            self.assertEqual(yahoo_only.split_events[0].ex_date, date(2026, 1, 8))
+
+            finnhub_plus_split = fetch_us_daily_bars(
+                "NVDA",
+                date(2026, 1, 12),
+                date(2026, 1, 13),
+                finnhub_api_key="paid-key",
+                split_start_date=date(2026, 1, 5),
+                split_end_date=date(2026, 1, 14),
+                client=client,
+                circuit_breaker=FinnhubCircuitBreaker(),
+                now=now,
+            )
+            self.assertEqual(finnhub_plus_split.bars_result.provider, PROVIDER_FINNHUB)
+            self.assertEqual(
+                [b.trading_date for b in finnhub_plus_split.bars_result.bars],
+                [date(2026, 1, 12), date(2026, 1, 13)],
+            )
+            self.assertEqual(len(finnhub_plus_split.split_events), 1)
+            self.assertEqual(finnhub_plus_split.split_events[0].ex_date, date(2026, 1, 8))
+            self.assertTrue(all(p1 <= 1767571200 for p1 in seen_period1))
+
     def test_binance_ok_errors_empty_and_misaligned_open_time(self):
         ok_fixture = _load_fixture("binance_btcusdt_ok.json")
         err_fixture = _load_fixture("binance_error_400.json")

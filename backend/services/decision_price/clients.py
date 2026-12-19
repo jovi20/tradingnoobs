@@ -1072,6 +1072,7 @@ def fetch_yahoo_daily_bars(
     start_date: date,
     end_date: date,
     *,
+    split_start_date: date | None = None,
     split_end_date: date | None = None,
     client: httpx.Client | None = None,
     now: datetime | None = None,
@@ -1081,8 +1082,13 @@ def fetch_yahoo_daily_bars(
     received_at = _as_utc(now or _utc_now())
     normalized_symbol = normalize_us_symbol(symbol)
     yahoo_symbol = _to_yahoo_us_symbol(normalized_symbol)
-    effective_query_end = max(end_date, split_end_date) if split_end_date is not None else end_date
-    chunks = _date_chunks(start_date, effective_query_end)
+    effective_query_start = (
+        min(start_date, split_start_date) if split_start_date is not None else start_date
+    )
+    effective_query_end = (
+        max(end_date, split_end_date) if split_end_date is not None else end_date
+    )
+    chunks = _date_chunks(effective_query_start, effective_query_end)
 
     merged_bars: dict[date, DailyBarData] = {}
     merged_splits: dict[tuple[date, str], SplitEventData] = {}
@@ -1175,6 +1181,7 @@ def fetch_us_daily_bars(
     end_date: date,
     *,
     finnhub_api_key: str | None = None,
+    split_start_date: date | None = None,
     split_end_date: date | None = None,
     client: httpx.Client | None = None,
     circuit_breaker: FinnhubCircuitBreaker | None = None,
@@ -1183,6 +1190,11 @@ def fetch_us_daily_bars(
 ) -> UsMarketFetchOutcome:
     """Fetch US daily bars (Finnhub primary when available, Yahoo fallback) and split events."""
     received_at = _as_utc(now or _utc_now())
+    effective_split_start = (
+        min(start_date, split_start_date)
+        if split_start_date is not None
+        else start_date
+    )
     effective_split_end = (
         max(end_date, split_end_date)
         if split_end_date is not None
@@ -1206,7 +1218,7 @@ def fetch_us_daily_bars(
     if finnhub_result is not None and finnhub_result.status == FetchStatus.OK:
         split_events, split_status, yahoo_split_result = fetch_yahoo_split_events(
             symbol,
-            start_date,
+            effective_split_start,
             effective_split_end,
             client=client,
             now=received_at,
@@ -1224,6 +1236,7 @@ def fetch_us_daily_bars(
         symbol,
         start_date,
         end_date,
+        split_start_date=effective_split_start,
         split_end_date=effective_split_end,
         client=client,
         now=received_at,

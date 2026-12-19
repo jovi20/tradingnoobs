@@ -317,6 +317,26 @@ def _format_fetch_error(result: DailyBarsFetchResult) -> str:
     return f"{result.status.value}:{detail}"
 
 
+def _clear_stale_watermark_error(
+    repo: MarketDataRepository,
+    *,
+    asset_id: int,
+    provider: str,
+) -> None:
+    existing = repo.get_watermark(
+        asset_id=asset_id,
+        data_type=WATERMARK_DATA_TYPE,
+        provider=provider,
+    )
+    if existing is not None and existing.last_error is not None:
+        repo.upsert_watermark(
+            asset_id=asset_id,
+            data_type=WATERMARK_DATA_TYPE,
+            provider=provider,
+            last_error=None,
+        )
+
+
 def _load_active_impulses_with_current_version(
     db: Session,
 ) -> list[tuple[DecisionImpulse, DecisionImpulseVersion]]:
@@ -747,6 +767,7 @@ def run_daily_backfill_job(
                         missing_dates[0],
                         missing_dates[-1],
                         finnhub_api_key=finnhub_api_key,
+                        split_start_date=split_query_start,
                         split_end_date=split_query_end,
                         client=http_client,
                         circuit_breaker=breaker,
@@ -801,6 +822,12 @@ def run_daily_backfill_job(
                             provider=PROVIDER_YAHOO,
                             last_error=_format_fetch_error(outcome.yahoo_result),
                         )
+                    elif outcome.split_status == SPLIT_STATUS_OK:
+                        _clear_stale_watermark_error(
+                            repo,
+                            asset_id=asset.id,
+                            provider=PROVIDER_YAHOO,
+                        )
 
                     split_events = outcome.split_events
                     split_status = outcome.split_status
@@ -819,6 +846,12 @@ def run_daily_backfill_job(
                             data_type=WATERMARK_DATA_TYPE,
                             provider=PROVIDER_YAHOO,
                             last_error=_format_fetch_error(yahoo_split_res),
+                        )
+                    else:
+                        _clear_stale_watermark_error(
+                            repo,
+                            asset_id=asset.id,
+                            provider=PROVIDER_YAHOO,
                         )
             else:
                 # CRYPTO -> Binance public klines

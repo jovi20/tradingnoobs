@@ -1165,6 +1165,249 @@ class DecisionPriceEvidenceIntegrationTests(unittest.TestCase):
             self.assertEqual(raised.exception.status_code, 404)
             self.assertEqual(raised.exception.detail["code"], "FEATURE_DISABLED")
 
+    def test_partial_cached_us_bars_still_detects_early_split_in_window(self):
+        self._enable_capability_flag(enabled=True)
+        occ = datetime(2026, 1, 5, 15, 0, tzinfo=timezone.utc)
+        now = datetime(2026, 1, 14, 23, 40, tzinfo=timezone.utc)
+
+        head, _ = self._seed_impulse(
+            symbol="NVDA",
+            market="US",
+            intended_action="BUY",
+            seen_price=Decimal("400.00"),
+            seen_price_currency="USD",
+            occurred_at=occ,
+            public_id="imp-nvda-partial-cache",
+        )
+
+        # Pre-cache early bars through 2026-01-09 so missing_dates starts at 2026-01-12
+        asset = AssetMaster(
+            canonical_code="DPE1:US:NVDA",
+            display_symbol="NVDA",
+            name="NVDA",
+            asset_type="PRICE_REFERENCE",
+            quote_currency="USD",
+            status="ACTIVE",
+            metadata_json={"decision_price_reference": {"market": "US", "provider_symbol": "NVDA"}},
+        )
+        self.db.add(asset)
+        self.db.flush()
+        cached_received = datetime(2026, 1, 10, 0, 0, tzinfo=timezone.utc)
+        for day in (
+            date(2026, 1, 2),
+            date(2026, 1, 5),
+            date(2026, 1, 6),
+            date(2026, 1, 7),
+            date(2026, 1, 8),
+            date(2026, 1, 9),
+        ):
+            self.db.add(
+                PriceBarDaily(
+                    asset_id=asset.id,
+                    trading_date=day,
+                    provider=PROVIDER_YAHOO,
+                    adjustment_mode=ADJUSTMENT_SPLIT_ADJ,
+                    open_price=Decimal("100"),
+                    high_price=Decimal("105"),
+                    low_price=Decimal("95"),
+                    close_price=Decimal("101"),
+                    currency="USD",
+                    received_at=cached_received,
+                    quality_status="GOOD",
+                )
+            )
+        self.db.commit()
+
+        yahoo_split = _load_fixture("yahoo_nvda_split.json")
+        yahoo_no_split = _load_fixture("yahoo_aapl_ok.json")
+        split_ts = int(datetime(2026, 1, 8, 14, 30, tzinfo=timezone.utc).timestamp())
+        seen_period1: list[int] = []
+
+        def range_aware_yahoo(request: httpx.Request) -> httpx.Response:
+            p1 = int(request.url.params["period1"])
+            seen_period1.append(p1)
+            # Mimic real Yahoo: only emit the 2026-01-08 split if period1 <= 2026-01-08
+            if p1 <= split_ts:
+                return httpx.Response(200, json=yahoo_split)
+            return httpx.Response(200, json=yahoo_no_split)
+
+        with self._allowlist_policy(RuntimeCapability.DECISION_PRICE_EVIDENCE):
+            jr = self._create_dummy_job_run(now)
+            with httpx.Client(transport=httpx.MockTransport(range_aware_yahoo)) as hc:
+                run_daily_backfill_job(self.db, jr, now=now, http_client=hc)
+            self.db.commit()
+
+        self.assertTrue(seen_period1)
+        self.assertLessEqual(seen_period1[0], int(datetime(2026, 1, 2, 0, 0, tzinfo=timezone.utc).timestamp()))
+
+        # Existing cached bar 2026-01-06 was not overwritten, and early split on 2026-01-08 forced SPLIT_IN_WINDOW
+        bp = (
+            self.db.query(DecisionPriceEvaluation)
+            .filter(
+                DecisionPriceEvaluation.impulse_id == head.id,
+                DecisionPriceEvaluation.kind == "BETTER_PRICE",
+            )
+            .order_by(DecisionPriceEvaluation.id.desc())
+            .first()
+        )
+        out_7d = (
+            self.db.query(DecisionPriceEvaluation)
+            .filter(
+                DecisionPriceEvaluation.impulse_id == head.id,
+                DecisionPriceEvaluation.kind == "OUTCOME_7D",
+            )
+            .order_by(DecisionPriceEvaluation.id.desc())
+            .first()
+        )
+        assert bp is not None and out_7d is not None
+        self.assertEqual(bp.result, "UNKNOWN")
+        self.assertEqual(bp.reason_code, "SPLIT_IN_WINDOW")
+        self.assertEqual(out_7d.result, "UNKNOWN")
+        self.assertEqual(out_7d.reason_code, "SPLIT_IN_WINDOW")
+
+    def test_yahoo_split_recovery_clears_stale_watermark_error_in_both_paths(self):
+        self._enable_capability_flag(enabled=True)
+        occ = datetime(2026, 1, 5, 15, 0, tzinfo=timezone.utc)
+        day1_now = datetime(2026, 1, 13, 23, 40, tzinfo=timezone.utc)
+        day2_now = datetime(2026, 1, 14, 23, 40, tzinfo=timezone.utc)
+
+        head, _ = self._seed_impulse(
+            symbol="AAPL",
+            market="US",
+            intended_action="BUY",
+            seen_price=Decimal("190.00"),
+            seen_price_currency="USD",
+            occurred_at=occ,
+            public_id="imp-split-recovery",
+        )
+        finnhub_ok = _load_fixture("finnhub_aapl_ok.json")
+        # Include 2026-01-02 so after Run 1 all bars through 2026-01-13 are cached
+        finnhub_with_jan2 = {
+            "s": "ok",
+            "t": [int(datetime(2026, 1, 2, 0, 0, tzinfo=timezone.utc).timestamp()), *finnhub_ok["t"]],
+            "o": [189.0, *finnhub_ok["o"]],
+            "h": [192.0, *finnhub_ok["h"]],
+            "l": [187.0, *finnhub_ok["l"]],
+            "c": [190.0, *finnhub_ok["c"]],
+            "v": [35000000, *finnhub_ok["v"]],
+        }
+        yahoo_ok = _load_fixture("yahoo_aapl_ok.json")
+
+        set_finnhub_key_provider(lambda _db: "paid-key")
+
+        # Run 1 (day1): Finnhub OK + Yahoo split 503 -> dpe_yahoo watermark records last_error, API surfaces it
+        def day1_handler(request: httpx.Request) -> httpx.Response:
+            if request.url.host == "finnhub.io":
+                return httpx.Response(200, json=finnhub_with_jan2)
+            return httpx.Response(503, text="yahoo split down")
+
+        with self._allowlist_policy(RuntimeCapability.DECISION_PRICE_EVIDENCE):
+            jr1 = self._create_dummy_job_run(day1_now)
+            with httpx.Client(transport=httpx.MockTransport(day1_handler)) as hc:
+                run_daily_backfill_job(
+                    self.db,
+                    jr1,
+                    now=day1_now,
+                    http_client=hc,
+                    circuit_breaker=FinnhubCircuitBreaker(),
+                )
+            self.db.commit()
+
+            client, _ = self._build_client(self.owner)
+            try:
+                resp1 = client.get(f"/api/decision-price-evidence/impulses/{head.public_id}")
+                self.assertEqual(resp1.status_code, 200, resp1.text)
+                self.assertEqual(resp1.json()["last_error"], "HTTP_ERROR:YAHOO_HTTP_503")
+                self.assertIsNotNone(resp1.json()["last_success_at"])
+                self.assertEqual(resp1.json()["latest"]["BETTER_PRICE"]["reason_code"], "SPLIT_STATUS_UNKNOWN")
+
+                # Run 2 (same day1, all bars already cached -> strictly hits `else:` branch calling fetch_yahoo_split_events):
+                # Yahoo recovers -> stale dpe_yahoo last_error is cleared and evaluation succeeds!
+                def recover_else_branch(request: httpx.Request) -> httpx.Response:
+                    if request.url.host == "finnhub.io":
+                        raise AssertionError("all bars are cached; else branch must not call Finnhub")
+                    return httpx.Response(200, json=yahoo_ok)
+
+                jr2 = self._create_dummy_job_run(day1_now)
+                with httpx.Client(transport=httpx.MockTransport(recover_else_branch)) as hc:
+                    run_daily_backfill_job(
+                        self.db,
+                        jr2,
+                        now=day1_now,
+                        http_client=hc,
+                        circuit_breaker=FinnhubCircuitBreaker(),
+                    )
+                self.db.commit()
+
+                resp2 = client.get(f"/api/decision-price-evidence/impulses/{head.public_id}")
+                self.assertEqual(resp2.status_code, 200, resp2.text)
+                self.assertIsNone(resp2.json()["last_error"])
+                self.assertIsNotNone(resp2.json()["last_success_at"])
+                self.assertEqual(resp2.json()["latest"]["BETTER_PRICE"]["result"], "TOUCHED")
+
+                # Also verify the if-missing_dates Finnhub-OK + Yahoo-split-OK branch clears a stale Yahoo error
+                # while preserving prior Yahoo last_success_at / coverage.
+                asset = (
+                    self.db.query(AssetMaster)
+                    .filter(AssetMaster.canonical_code == "DPE1:US:AAPL")
+                    .one()
+                )
+                prior_success = datetime(2026, 1, 12, 23, 40, tzinfo=timezone.utc)
+                y_wm = (
+                    self.db.query(MarketDataWatermark)
+                    .filter(
+                        MarketDataWatermark.asset_id == asset.id,
+                        MarketDataWatermark.data_type == WATERMARK_DATA_TYPE,
+                        MarketDataWatermark.provider == PROVIDER_YAHOO,
+                    )
+                    .one()
+                )
+                y_wm.last_success_at = prior_success
+                y_wm.covered_from = date(2026, 1, 5)
+                y_wm.covered_to = date(2026, 1, 12)
+                y_wm.last_error = "HTTP_ERROR:YAHOO_HTTP_503"
+                self.db.commit()
+
+                # Run 3 (day2): 2026-01-14 is missing (OUTCOME_30D still pending), so if-missing_dates calls Finnhub + Yahoo splits
+                jr3 = self._create_dummy_job_run(day2_now)
+                day2_finnhub = {
+                    "s": "ok",
+                    "t": [int(datetime(2026, 1, 14, 0, 0, tzinfo=timezone.utc).timestamp())],
+                    "o": [194.0],
+                    "h": [197.0],
+                    "l": [193.0],
+                    "c": [196.0],
+                    "v": [30000000],
+                }
+                day2_hosts: list[str] = []
+
+                def day2_recover(request: httpx.Request) -> httpx.Response:
+                    day2_hosts.append(request.url.host)
+                    if request.url.host == "finnhub.io":
+                        return httpx.Response(200, json=day2_finnhub)
+                    return httpx.Response(200, json=yahoo_ok)
+
+                with httpx.Client(transport=httpx.MockTransport(day2_recover)) as hc:
+                    run_daily_backfill_job(
+                        self.db,
+                        jr3,
+                        now=day2_now,
+                        http_client=hc,
+                        circuit_breaker=FinnhubCircuitBreaker(),
+                    )
+                self.db.commit()
+                self.assertEqual(day2_hosts, ["finnhub.io", "query1.finance.yahoo.com"])
+                self.db.refresh(y_wm)
+                self.assertIsNone(y_wm.last_error)
+                self.assertEqual(y_wm.covered_from, date(2026, 1, 5))
+                self.assertEqual(y_wm.covered_to, date(2026, 1, 12))
+                self.assertEqual(y_wm.last_success_at.replace(tzinfo=timezone.utc), prior_success)
+                resp3 = client.get(f"/api/decision-price-evidence/impulses/{head.public_id}")
+                self.assertEqual(resp3.status_code, 200, resp3.text)
+                self.assertIsNone(resp3.json()["last_error"])
+            finally:
+                client.close()
+
 
 if __name__ == "__main__":
     unittest.main()
