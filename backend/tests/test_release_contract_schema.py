@@ -71,6 +71,20 @@ class JournalBetaReleaseContractTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             JournalBetaReleaseContract.model_validate(raw)
 
+        raw = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
+        raw["capabilities"]["default_disabled"] = [
+            item
+            for item in raw["capabilities"]["default_disabled"]
+            if item != "DECISION_PRICE_EVIDENCE"
+        ]
+        with self.assertRaises(ValidationError):
+            JournalBetaReleaseContract.model_validate(raw)
+
+        raw = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
+        raw["capabilities"]["runtime_flag_keys"].pop("DECISION_PRICE_EVIDENCE")
+        with self.assertRaises(ValidationError):
+            JournalBetaReleaseContract.model_validate(raw)
+
     def test_currency_is_exact_usd_and_never_aliases_usdt(self):
         self.assertEqual(require_release_currency(" usd "), "USD")
         for rejected in (None, "", "USDT", "HKD", "CNY"):
@@ -238,6 +252,30 @@ class JournalBetaReleaseContractTests(unittest.TestCase):
         self.assertEqual(
             contract.capabilities.admin_outside_ceiling_policy,
             "FEATURE_DISABLED_NO_SIDE_EFFECT",
+        )
+        self.assertEqual(
+            contract.capabilities.default_disabled,
+            (
+                "BROKER_SYNC",
+                "MARKET",
+                "AI_INSIGHTS",
+                "PDF_EXPORT",
+                "RISK_CARDS",
+                "OPEN_REGISTRATION",
+                "DECISION_PRICE_EVIDENCE",
+            ),
+        )
+        self.assertEqual(
+            contract.capabilities.runtime_flag_keys,
+            {
+                "BROKER_SYNC": "capability.broker_sync.v1",
+                "MARKET": "capability.market.v1",
+                "AI_INSIGHTS": "capability.ai_insights.v1",
+                "PDF_EXPORT": "capability.pdf_export.v1",
+                "RISK_CARDS": "capability.risk_cards.v1",
+                "OPEN_REGISTRATION": "capability.open_registration.v1",
+                "DECISION_PRICE_EVIDENCE": "capability.decision_price_evidence.v1",
+            },
         )
 
 

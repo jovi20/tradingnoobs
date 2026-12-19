@@ -14,7 +14,7 @@
 | 日志余额 | `journal_balance` 汇总账本分录，见[记账规则](./adr/0002-journal-accounting-posting-contract.md)。 | 成交本金不进入日志余额，不能据此推算券商现金或账户净资产。 |
 | [手动账户快照](#52-手动账户净资产快照pj-002) | 允许 USD、HKD、USDT 估值，按原币汇总。 | 例如，能抄录以 USDT 显示的账户总额，仍不能用 USD 代替 USDT 记录成交。 |
 
-- `BROKER_SYNC`、`MARKET`、`AI_INSIGHTS`、`PDF_EXPORT`、`RISK_CARDS` 和 `OPEN_REGISTRATION` 当前均为 `DISABLED / DEFERRED`。对应 API、导航、设置、凭据写入和 job/outbox producer 不属于 JOURNAL Beta 可用面。
+- `BROKER_SYNC`、`MARKET`、`AI_INSIGHTS`、`PDF_EXPORT`、`RISK_CARDS`、`OPEN_REGISTRATION` 和 `DECISION_PRICE_EVIDENCE` 当前均为 `DISABLED / DEFERRED`。对应 API、导航、设置、凭据写入和 job/outbox producer 不属于 JOURNAL Beta 可用面。
 - 个人版部署另挂载了本人手动发起的 AI 比较入口 `/api/personal/ai/*`。它不在 JOURNAL Beta OpenAPI 中，也不打开 `AI_INSIGHTS`，见[个人版 AI 比较入口](#54-个人版-ai-比较入口)。
 - 可选能力必须同时满足外部 deployment allowlist 和数据库 runtime rollout；缺失部署 allowlist 时 ceiling 为空。数据库配置不能扩大 ceiling。
 - JOURNAL Beta 不执行 Broker 网络同步，不读取或要求 Broker、行情或 LLM 凭据。个人版计划拟为决策记录新增默认关闭的日线价格证据能力（不打开 `MARKET`），尚未实现，不属于当前可用面，见[个人版计划](./superpowers/plans/2026-11-11-personal-trading-journal-plan.md#已决事项价格来源)。

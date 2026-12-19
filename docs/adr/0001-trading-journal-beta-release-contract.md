@@ -41,7 +41,7 @@ This ADR freezes names, limits, retention, identity, and source states. JRN-011/
 
 ## Capability Ceiling
 
-The optional capabilities are `BROKER_SYNC`, `MARKET`, `AI_INSIGHTS`, `PDF_EXPORT`, `RISK_CARDS`, and `OPEN_REGISTRATION`. All are disabled in the journal Beta deployment.
+The optional capabilities are `BROKER_SYNC`, `MARKET`, `AI_INSIGHTS`, `PDF_EXPORT`, `RISK_CARDS`, `OPEN_REGISTRATION`, and `DECISION_PRICE_EVIDENCE`. All are disabled in the journal Beta deployment.
 
 The deployment ceiling is read once from `DEPLOYMENT_CAPABILITY_ALLOWLIST`. A missing value means an empty allowlist; an unknown token fails startup. The business database cannot expand the ceiling. A reserved runtime FeatureFlag may only narrow or roll out a capability already present in the deployment allowlist:
 

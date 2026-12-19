@@ -450,6 +450,7 @@ class JournalBetaReleaseContract(_FrozenModel):
             "PDF_EXPORT",
             "RISK_CARDS",
             "OPEN_REGISTRATION",
+            "DECISION_PRICE_EVIDENCE",
         )
         require_exact(self.capabilities.default_disabled, expected_capabilities, "disabled capabilities")
         require_exact(
@@ -461,6 +462,7 @@ class JournalBetaReleaseContract(_FrozenModel):
                 "PDF_EXPORT": "capability.pdf_export.v1",
                 "RISK_CARDS": "capability.risk_cards.v1",
                 "OPEN_REGISTRATION": "capability.open_registration.v1",
+                "DECISION_PRICE_EVIDENCE": "capability.decision_price_evidence.v1",
             },
             "runtime flag keys",
         )

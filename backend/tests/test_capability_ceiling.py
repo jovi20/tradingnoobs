@@ -38,7 +38,7 @@ def _policy(*capabilities: RuntimeCapability) -> DeploymentCapabilityPolicy:
 
 
 class DeploymentCapabilityPolicyTests(unittest.TestCase):
-    def test_six_optional_capabilities_are_frozen(self):
+    def test_seven_optional_capabilities_are_frozen(self):
         self.assertEqual(
             {capability.value for capability in OPTIONAL_RUNTIME_CAPABILITIES},
             {
@@ -48,6 +48,7 @@ class DeploymentCapabilityPolicyTests(unittest.TestCase):
                 "PDF_EXPORT",
                 "RISK_CARDS",
                 "OPEN_REGISTRATION",
+                "DECISION_PRICE_EVIDENCE",
             },
         )
 
@@ -64,7 +65,7 @@ class DeploymentCapabilityPolicyTests(unittest.TestCase):
         policy = load_deployment_capability_policy(
             {
                 DEPLOYMENT_CAPABILITY_ALLOWLIST_ENV: (
-                    " market,MARKET,broker-sync, ai_insights "
+                    " market,MARKET,broker-sync, ai_insights, decision-price-evidence "
                 )
             }
         )
@@ -75,6 +76,7 @@ class DeploymentCapabilityPolicyTests(unittest.TestCase):
                     RuntimeCapability.MARKET,
                     RuntimeCapability.BROKER_SYNC,
                     RuntimeCapability.AI_INSIGHTS,
+                    RuntimeCapability.DECISION_PRICE_EVIDENCE,
                 }
             ),
         )
@@ -182,6 +184,9 @@ class DeploymentCapabilityPolicyTests(unittest.TestCase):
                 RuntimeCapability.RISK_CARDS: "capability.risk_cards.v1",
                 RuntimeCapability.OPEN_REGISTRATION: (
                     "capability.open_registration.v1"
+                ),
+                RuntimeCapability.DECISION_PRICE_EVIDENCE: (
+                    "capability.decision_price_evidence.v1"
                 ),
             },
         )
@@ -420,6 +425,65 @@ class RuntimeCapabilityResolverTests(unittest.TestCase):
                     RuntimeCapability.MARKET,
                     profile=ReleaseProfile.JOURNAL_BASELINE,
                 )
+            )
+
+    def test_decision_price_evidence_requires_both_allowlist_and_valid_runtime_flag(self):
+        with patch("release_profile.STATIC_DEPLOYMENT_CAPABILITY_POLICY", _policy()):
+            self.assertFalse(
+                self._enabled(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+            )
+
+        with patch(
+            "release_profile.STATIC_DEPLOYMENT_CAPABILITY_POLICY",
+            _policy(RuntimeCapability.DECISION_PRICE_EVIDENCE),
+        ):
+            self.assertFalse(
+                self._enabled(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+            )
+            self._add_flag(
+                RuntimeCapability.DECISION_PRICE_EVIDENCE,
+                enabled=False,
+            )
+            self.assertFalse(
+                self._enabled(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+            )
+
+        flag = (
+            self.db.query(FeatureFlag)
+            .filter(
+                FeatureFlag.key
+                == capability_rollout_flag_key(
+                    RuntimeCapability.DECISION_PRICE_EVIDENCE
+                )
+            )
+            .one()
+        )
+        flag.enabled = True
+        flag.expires_at = datetime(2000, 1, 1, tzinfo=timezone.utc)
+        self.db.commit()
+
+        with patch(
+            "release_profile.STATIC_DEPLOYMENT_CAPABILITY_POLICY",
+            _policy(RuntimeCapability.DECISION_PRICE_EVIDENCE),
+        ):
+            self.assertFalse(
+                self._enabled(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+            )
+
+        flag.expires_at = None
+        self.db.commit()
+
+        with patch("release_profile.STATIC_DEPLOYMENT_CAPABILITY_POLICY", _policy()):
+            self.assertFalse(
+                self._enabled(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+            )
+
+        with patch(
+            "release_profile.STATIC_DEPLOYMENT_CAPABILITY_POLICY",
+            _policy(RuntimeCapability.DECISION_PRICE_EVIDENCE),
+        ):
+            self.assertTrue(
+                self._enabled(RuntimeCapability.DECISION_PRICE_EVIDENCE)
             )
 
     def test_unknown_capability_fails_closed(self):

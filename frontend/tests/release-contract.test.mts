@@ -27,6 +27,11 @@ test('generated frontend release constants match the machine contract', async ()
     assert.deepEqual(RELEASE_INSTRUMENT_TYPES, contract.instruments.instrument_types)
     assert.deepEqual(RELEASE_IMPORT_ADAPTERS, contract.imports.adapter_allowlist)
     assert.deepEqual(OPTIONAL_CAPABILITY_IDS, contract.capabilities.default_disabled)
+    assert.equal(OPTIONAL_CAPABILITY_IDS.includes('DECISION_PRICE_EVIDENCE'), true)
+    assert.equal(
+        JOURNAL_BETA_RELEASE_CONTRACT.capabilities.runtime_flag_keys.DECISION_PRICE_EVIDENCE,
+        'capability.decision_price_evidence.v1',
+    )
     assert.deepEqual(contract.currency.account_base_currencies, ['USD'])
     assert.deepEqual(contract.currency.stablecoin_aliases, {})
 })

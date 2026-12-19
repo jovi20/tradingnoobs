@@ -356,7 +356,8 @@ export const JOURNAL_BETA_RELEASE_CONTRACT = {
             "AI_INSIGHTS",
             "PDF_EXPORT",
             "RISK_CARDS",
-            "OPEN_REGISTRATION"
+            "OPEN_REGISTRATION",
+            "DECISION_PRICE_EVIDENCE"
         ],
         "runtime_flag_keys": {
             "BROKER_SYNC": "capability.broker_sync.v1",
@@ -364,7 +365,8 @@ export const JOURNAL_BETA_RELEASE_CONTRACT = {
             "AI_INSIGHTS": "capability.ai_insights.v1",
             "PDF_EXPORT": "capability.pdf_export.v1",
             "RISK_CARDS": "capability.risk_cards.v1",
-            "OPEN_REGISTRATION": "capability.open_registration.v1"
+            "OPEN_REGISTRATION": "capability.open_registration.v1",
+            "DECISION_PRICE_EVIDENCE": "capability.decision_price_evidence.v1"
         }
     }
 } as const
@@ -374,4 +376,4 @@ export const RELEASE_POSITION_MODE = "HEDGE_BY_DIRECTION" as const
 export const RELEASE_ASSET_TYPES = ["STOCK","FUND","CRYPTO"] as const
 export const RELEASE_INSTRUMENT_TYPES = ["SPOT"] as const
 export const RELEASE_IMPORT_ADAPTERS = ["GENERIC_BOOTSTRAP","IBKR_FLEX_XML_V1"] as const
-export const OPTIONAL_CAPABILITY_IDS = ["BROKER_SYNC","MARKET","AI_INSIGHTS","PDF_EXPORT","RISK_CARDS","OPEN_REGISTRATION"] as const
+export const OPTIONAL_CAPABILITY_IDS = ["BROKER_SYNC","MARKET","AI_INSIGHTS","PDF_EXPORT","RISK_CARDS","OPEN_REGISTRATION","DECISION_PRICE_EVIDENCE"] as const

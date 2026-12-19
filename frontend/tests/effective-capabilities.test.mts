@@ -19,7 +19,7 @@ function readSource(relativePath: string): string {
   return readFileSync(resolve(frontendRoot, relativePath), 'utf8')
 }
 
-test('missing or malformed effective snapshots fail closed for all six capabilities', () => {
+test('missing or malformed effective snapshots fail closed for all seven capabilities', () => {
   for (const input of [undefined, null, 'DEVELOPMENT_FULL', [], true]) {
     const capabilities = normalizeEffectiveCapabilities(input as never)
     assert.deepEqual(capabilities, DISABLED_EFFECTIVE_CAPABILITIES)
@@ -32,8 +32,10 @@ test('missing or malformed effective snapshots fail closed for all six capabilit
     'PDF_EXPORT',
     'RISK_CARDS',
     'OPEN_REGISTRATION',
+    'DECISION_PRICE_EVIDENCE',
   ])
   assert.equal(EFFECTIVE_CAPABILITY_IDS, OPTIONAL_CAPABILITY_IDS)
+  assert.equal(DISABLED_EFFECTIVE_CAPABILITIES.DECISION_PRICE_EVIDENCE, false)
 })
 
 test('only literal true values in an effective snapshot enable a capability', () => {
@@ -42,6 +44,7 @@ test('only literal true values in an effective snapshot enable a capability', ()
     PDF_EXPORT: false,
     MARKET: 'true',
     BROKER_SYNC: 1,
+    DECISION_PRICE_EVIDENCE: 'true',
   })
 
   assert.equal(isEffectiveCapabilityEnabled(capabilities, 'AI_INSIGHTS'), true)
@@ -50,9 +53,16 @@ test('only literal true values in an effective snapshot enable a capability', ()
   assert.equal(isEffectiveCapabilityEnabled(capabilities, 'BROKER_SYNC'), false)
   assert.equal(isEffectiveCapabilityEnabled(capabilities, 'RISK_CARDS'), false)
   assert.equal(isEffectiveCapabilityEnabled(capabilities, 'OPEN_REGISTRATION'), false)
+  assert.equal(isEffectiveCapabilityEnabled(capabilities, 'DECISION_PRICE_EVIDENCE'), false)
 
-  const inherited = Object.create({ AI_INSIGHTS: true })
+  const enabledPriceEvidence = normalizeEffectiveCapabilities({
+    DECISION_PRICE_EVIDENCE: true,
+  })
+  assert.equal(isEffectiveCapabilityEnabled(enabledPriceEvidence, 'DECISION_PRICE_EVIDENCE'), true)
+
+  const inherited = Object.create({ AI_INSIGHTS: true, DECISION_PRICE_EVIDENCE: true })
   assert.equal(normalizeEffectiveCapabilities(inherited).AI_INSIGHTS, false)
+  assert.equal(normalizeEffectiveCapabilities(inherited).DECISION_PRICE_EVIDENCE, false)
 })
 
 test('effective capability consumers do not derive permission from a release profile', () => {

@@ -93,6 +93,24 @@ class ReleaseDocumentationBoundaryTests(unittest.TestCase):
         self.assertNotIn("`/register` 路由模块已删除", frontend_readme)
         self.assertNotIn("`/api/auth/register` 也未注册", developer_guide)
 
+    def test_disabled_capability_docs_include_decision_price_evidence_as_disabled(self):
+        adr = (
+            self.repository_root
+            / "docs"
+            / "adr"
+            / "0001-trading-journal-beta-release-contract.md"
+        ).read_text(encoding="utf-8")
+        developer_guide = (
+            self.repository_root / "docs" / "DEVELOPER_GUIDE.md"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("`DECISION_PRICE_EVIDENCE`", adr)
+        self.assertIn(
+            "`BROKER_SYNC`、`MARKET`、`AI_INSIGHTS`、`PDF_EXPORT`、`RISK_CARDS`、`OPEN_REGISTRATION` 和 `DECISION_PRICE_EVIDENCE` 当前均为 `DISABLED / DEFERRED`",
+            developer_guide,
+        )
+        self.assertIn("尚未实现，不属于当前可用面", developer_guide)
+
     def test_active_docs_do_not_offer_public_migration_fallback_headers(self):
         developer_guide = (self.repository_root / "docs" / "DEVELOPER_GUIDE.md").read_text(
             encoding="utf-8"
