@@ -41,6 +41,11 @@ KNOWN_DISABLED_ROUTES = (
     ("GET", "/api/v1/insights/artifacts/artifact-public-id", "AI_INSIGHTS"),
     ("GET", "/api/insights/123/export/pdf", "PDF_EXPORT"),
     ("GET", "/api/risk/summary", "RISK_CARDS"),
+    (
+        "GET",
+        "/api/decision-price-evidence/impulses/impulse-public-id",
+        "DECISION_PRICE_EVIDENCE",
+    ),
 )
 
 
@@ -87,6 +92,8 @@ class DisabledCapabilityRouteContractTests(unittest.TestCase):
             "/api/v1/insights/runs/run/extra",
             "/api/v1/insights/artifacts/artifact/extra",
             "/api/risk/not-a-real-route",
+            "/api/decision-price-evidence/not-a-real-route",
+            "/api/decision-price-evidence/impulses/impulse-public-id/extra",
         )
         for path in paths:
             with self.subTest(path=path):
@@ -104,6 +111,8 @@ class DisabledCapabilityRouteContractTests(unittest.TestCase):
             "/api/risk/",
             "/api/v1/insights/artifacts",
             "/api/v1/insights/artifacts/",
+            "/api/decision-price-evidence",
+            "/api/decision-price-evidence/",
         ):
             with self.subTest(path=path):
                 response = self.client.get(path, follow_redirects=False)
@@ -121,6 +130,7 @@ class DisabledCapabilityRouteContractTests(unittest.TestCase):
             ("POST", "/api/insights/123/export/pdf"),
             ("POST", "/api/risk/summary"),
             ("POST", "/api/v1/insights/runs"),
+            ("POST", "/api/decision-price-evidence/impulses/impulse-public-id"),
         )
         for method, path in requests:
             with self.subTest(method=method, path=path):
@@ -135,6 +145,9 @@ class DisabledCapabilityRouteContractTests(unittest.TestCase):
         self.assertFalse(any(path.startswith("/api/insights") for path in paths))
         self.assertFalse(any(path.startswith("/api/v1/insights") for path in paths))
         self.assertFalse(any(path.startswith("/api/risk") for path in paths))
+        self.assertFalse(
+            any(path.startswith("/api/decision-price-evidence") for path in paths)
+        )
         self.assertNotIn("/api/admin/test-llm", paths)
         self.assertIn("/api/auth/register", paths)
 
@@ -153,6 +166,8 @@ class DisabledCapabilityRouteContractTests(unittest.TestCase):
                 "    'routers.insight_artifacts',",
                 "    'routers.pdf_export',",
                 "    'routers.risk',",
+                "    'routers.decision_price_evidence',",
+                "    'services.decision_price.jobs',",
                 "    'services.market_data_service',",
                 "    'services.broker_sync.service',",
                 "    'services.insight_artifact_service',",

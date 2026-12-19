@@ -87,6 +87,13 @@ OPEN_REGISTRATION_DISABLED_ROUTES = _disabled_routes(
     OPEN_REGISTRATION_LAZY_ROUTES
 )
 
+DECISION_PRICE_EVIDENCE_LAZY_ROUTES: tuple[LazyCapabilityRoute, ...] = (
+    ("GET", "/impulses/{impulse_public_id}", "get_impulse_price_evidence"),
+)
+DECISION_PRICE_EVIDENCE_DISABLED_ROUTES = _disabled_routes(
+    DECISION_PRICE_EVIDENCE_LAZY_ROUTES
+)
+
 # JRN-012 completes the owner-bound generic bootstrap flow.
 GENERIC_BOOTSTRAP_DISABLED_ROUTES: tuple[DisabledRoute, ...] = ()
 

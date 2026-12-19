@@ -18,6 +18,7 @@ JobHandler = Callable[[JobRun], dict | None]
 
 _QUEUE_CAPABILITIES = {
     "market": RuntimeCapability.MARKET,
+    "decision_price": RuntimeCapability.DECISION_PRICE_EVIDENCE,
 }
 
 

@@ -125,6 +125,8 @@ def create_app(release_profile: ReleaseProfile | str | None = None) -> FastAPI:
         AI_INSIGHTS_LAZY_ROUTES,
         BROKER_SYNC_DISABLED_ROUTES,
         BROKER_SYNC_LAZY_ROUTES,
+        DECISION_PRICE_EVIDENCE_DISABLED_ROUTES,
+        DECISION_PRICE_EVIDENCE_LAZY_ROUTES,
         GENERIC_BOOTSTRAP_DISABLED_ROUTES,
         INSIGHT_ARTIFACTS_DISABLED_ROUTES,
         INSIGHT_ARTIFACTS_LAZY_ROUTES,
@@ -298,6 +300,14 @@ def create_app(release_profile: ReleaseProfile | str | None = None) -> FastAPI:
         router_attribute="router",
         lazy_routes=BROKER_SYNC_LAZY_ROUTES,
         disabled_routes=BROKER_SYNC_DISABLED_ROUTES,
+    )
+    include_allowlisted_lazy_routes(
+        prefix="/api/decision-price-evidence",
+        capability=RuntimeCapability.DECISION_PRICE_EVIDENCE,
+        module_name="routers.decision_price_evidence",
+        router_attribute="router",
+        lazy_routes=DECISION_PRICE_EVIDENCE_LAZY_ROUTES,
+        disabled_routes=DECISION_PRICE_EVIDENCE_DISABLED_ROUTES,
     )
 
     @application.get("/")

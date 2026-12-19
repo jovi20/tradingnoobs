@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from models import DerivedTimelineSnapshot, JobRun
-from release_profile import RuntimeCapability
+from release_profile import RuntimeCapability, is_capability_enabled
 from routers.disabled_capabilities import raise_feature_disabled
 from services.capability_service import is_effective_capability_enabled
 from services.trading_position_read_service import (
@@ -95,4 +95,22 @@ def build_default_job_handlers(db: Session):
                 return _handler(job_run)
 
             handlers[key] = guarded_market_handler
+    if is_capability_enabled(
+        RuntimeCapability.DECISION_PRICE_EVIDENCE
+    ) and is_effective_capability_enabled(
+        db, RuntimeCapability.DECISION_PRICE_EVIDENCE
+    ):
+        from services.decision_price.jobs import build_decision_price_job_handlers
+
+        for key, handler in build_decision_price_job_handlers(db).items():
+            def guarded_decision_price_handler(job_run, *, _handler=handler):
+                if not is_effective_capability_enabled(
+                    db, RuntimeCapability.DECISION_PRICE_EVIDENCE
+                ):
+                    raise_feature_disabled(
+                        RuntimeCapability.DECISION_PRICE_EVIDENCE.value
+                    )
+                return _handler(job_run)
+
+            handlers[key] = guarded_decision_price_handler
     return handlers

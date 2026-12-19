@@ -217,6 +217,8 @@ class JournalBaselineProfileTests(unittest.TestCase):
                 "    'routers.insight_artifacts',",
                 "    'routers.pdf_export',",
                 "    'routers.risk',",
+                "    'routers.decision_price_evidence',",
+                "    'services.decision_price.jobs',",
                 "    'services.market_data_service',",
                 "    'services.market_data_job_handlers',",
                 "    'services.broker_sync.service',",
@@ -281,6 +283,90 @@ class JournalBaselineProfileTests(unittest.TestCase):
             env["DATABASE_URL"] = f"sqlite:///{database_path}"
             env["RELEASE_PROFILE"] = "JOURNAL_BASELINE"
             env["DEPLOYMENT_CAPABILITY_ALLOWLIST"] = "MARKET"
+            env["PYTHONPATH"] = str(backend_dir)
+            completed = subprocess.run(
+                [sys.executable, "-c", script],
+                cwd=backend_dir,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(completed.returncode, 0, completed.stderr or completed.stdout)
+
+    def test_decision_price_allowlist_with_flag_disabled_blocks_routes_queue_and_imports(self):
+        backend_dir = Path(__file__).resolve().parents[1]
+        script = "\n".join(
+            (
+                "import sys",
+                "from datetime import datetime, timezone",
+                "from database import Base, SessionLocal, engine",
+                "import models",
+                "from models import JobDefinition, JobRun, JobRunStatus",
+                "Base.metadata.create_all(bind=engine)",
+                "import main",
+                "from services.derived_refresh_handlers import build_default_job_handlers",
+                "from services.job_service import claim_next_due_job",
+                "forbidden = [",
+                "    'routers.market',",
+                "    'routers.position_market_analysis',",
+                "    'routers.decision_price_evidence',",
+                "    'services.market_data_service',",
+                "    'services.market_data_orchestrator',",
+                "    'services.providers',",
+                "    'services.providers.akshare_provider',",
+                "    'services.providers.binance_provider',",
+                "    'services.providers.finnhub_provider',",
+                "    'services.providers.yfinance_provider',",
+                "    'services.decision_price.jobs',",
+                "]",
+                "loaded = [name for name in forbidden if name in sys.modules]",
+                "assert loaded == [], loaded",
+                "from fastapi.testclient import TestClient",
+                "with TestClient(main.app) as client:",
+                "    response = client.get('/api/decision-price-evidence/impulses/any-id')",
+                "assert response.status_code == 404, response.text",
+                "assert response.json()['error']['code'] == 'FEATURE_DISABLED'",
+                "assert response.json()['detail']['capability'] == 'DECISION_PRICE_EVIDENCE'",
+                "paths = main.app.openapi()['paths']",
+                "assert not any(path.startswith('/api/decision-price-evidence') for path in paths)",
+                "with SessionLocal() as db:",
+                "    assert sorted(build_default_job_handlers(db)) == ['derived.timeline.refresh']",
+                "    defn = JobDefinition(",
+                "        key='decision_price_evidence.daily_backfill',",
+                "        display_name='Backfill',",
+                "        queue_name='decision_price',",
+                "        retry_policy={'max_attempts': 1},",
+                "        is_active=True,",
+                "    )",
+                "    db.add(defn)",
+                "    db.flush()",
+                "    run = JobRun(",
+                "        job_definition_id=defn.id,",
+                "        status=JobRunStatus.QUEUED,",
+                "        queue_name='decision_price',",
+                "        max_attempts=1,",
+                "        next_run_at=datetime(2026, 1, 14, 23, 35, tzinfo=timezone.utc),",
+                "    )",
+                "    db.add(run)",
+                "    db.commit()",
+                "    claimed = claim_next_due_job(",
+                "        db,",
+                "        queue_name='decision_price',",
+                "        worker_id='test-worker',",
+                "        now=datetime(2026, 1, 14, 23, 36, tzinfo=timezone.utc),",
+                "    )",
+                "    assert claimed is None",
+                "loaded_after = [name for name in forbidden if name in sys.modules]",
+                "assert loaded_after == [], loaded_after",
+            )
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "decision-price-allowlist.db"
+            env = os.environ.copy()
+            env["DATABASE_URL"] = f"sqlite:///{database_path}"
+            env["RELEASE_PROFILE"] = "JOURNAL_BASELINE"
+            env["DEPLOYMENT_CAPABILITY_ALLOWLIST"] = "DECISION_PRICE_EVIDENCE"
             env["PYTHONPATH"] = str(backend_dir)
             completed = subprocess.run(
                 [sys.executable, "-c", script],
