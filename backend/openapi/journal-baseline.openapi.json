@@ -612,6 +612,103 @@
         "title": "ContextRailQuickFilter",
         "type": "object"
       },
+      "CrossReviewEvidenceRef": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "position",
+              "research_link",
+              "execution_check",
+              "research_brief"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "ref_id": {
+            "title": "Ref Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "ref_id",
+          "label"
+        ],
+        "title": "CrossReviewEvidenceRef",
+        "type": "object"
+      },
+      "CrossReviewPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "check_public_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Public Id"
+          },
+          "position_public_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Public Id"
+          }
+        },
+        "title": "CrossReviewPreviewRequest",
+        "type": "object"
+      },
+      "CrossReviewPreviewResponse": {
+        "properties": {
+          "evidence_refs": {
+            "items": {
+              "$ref": "#/components/schemas/CrossReviewEvidenceRef"
+            },
+            "title": "Evidence Refs",
+            "type": "array"
+          },
+          "excluded_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluded Fields",
+            "type": "array"
+          },
+          "included_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Included Fields",
+            "type": "array"
+          },
+          "prompt_text": {
+            "title": "Prompt Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt_text",
+          "included_fields",
+          "excluded_fields",
+          "evidence_refs"
+        ],
+        "title": "CrossReviewPreviewResponse",
+        "type": "object"
+      },
       "DailySummaryCreate": {
         "properties": {
           "date": {
@@ -3043,6 +3140,307 @@
         "title": "PositionListResponse",
         "type": "object"
       },
+      "PositionResearchLinkCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "archive_url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive Url"
+          },
+          "brief_date": {
+            "anyOf": [
+              {
+                "maxLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief Date"
+          },
+          "brief_id": {
+            "maxLength": 80,
+            "minLength": 10,
+            "title": "Brief Id",
+            "type": "string"
+          },
+          "brief_title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief Title"
+          },
+          "coverage_date": {
+            "anyOf": [
+              {
+                "maxLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Date"
+          },
+          "excerpt": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "locator": {
+            "default": "",
+            "maxLength": 160,
+            "title": "Locator",
+            "type": "string"
+          },
+          "personal_plan": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Personal Plan",
+            "type": "string"
+          },
+          "position_event_public_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Event Public Id"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "source_revision": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Revision"
+          }
+        },
+        "required": [
+          "brief_id",
+          "excerpt"
+        ],
+        "title": "PositionResearchLinkCreate",
+        "type": "object"
+      },
+      "PositionResearchLinkResponse": {
+        "properties": {
+          "archive_url": {
+            "title": "Archive Url",
+            "type": "string"
+          },
+          "brief_date": {
+            "title": "Brief Date",
+            "type": "string"
+          },
+          "brief_id": {
+            "title": "Brief Id",
+            "type": "string"
+          },
+          "brief_title": {
+            "title": "Brief Title",
+            "type": "string"
+          },
+          "coverage_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Date"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "is_plan_retroactive": {
+            "title": "Is Plan Retroactive",
+            "type": "boolean"
+          },
+          "linked_at": {
+            "title": "Linked At",
+            "type": "string"
+          },
+          "locator": {
+            "title": "Locator",
+            "type": "string"
+          },
+          "personal_plan": {
+            "title": "Personal Plan",
+            "type": "string"
+          },
+          "position_event_public_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Event Public Id"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "source_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Revision"
+          },
+          "source_system": {
+            "const": "FINHUB",
+            "default": "FINHUB",
+            "title": "Source System",
+            "type": "string"
+          },
+          "target_trade_time": {
+            "title": "Target Trade Time",
+            "type": "string"
+          },
+          "timing_status": {
+            "enum": [
+              "AVAILABLE_BEFORE_TRADE",
+              "RETROACTIVE",
+              "UNKNOWN_TIMING"
+            ],
+            "title": "Timing Status",
+            "type": "string"
+          },
+          "trading_position_public_id": {
+            "title": "Trading Position Public Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_id",
+          "trading_position_public_id",
+          "brief_id",
+          "brief_date",
+          "brief_title",
+          "archive_url",
+          "excerpt",
+          "locator",
+          "personal_plan",
+          "timing_status",
+          "is_plan_retroactive",
+          "target_trade_time",
+          "linked_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PositionResearchLinkResponse",
+        "type": "object"
+      },
+      "PositionResearchLinkUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "excerpt": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "locator": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locator"
+          },
+          "personal_plan": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personal Plan"
+          }
+        },
+        "title": "PositionResearchLinkUpdate",
+        "type": "object"
+      },
       "PositionResponse": {
         "properties": {
           "account_id": {
@@ -3477,6 +3875,930 @@
           "href"
         ],
         "title": "RelatedContextItem",
+        "type": "object"
+      },
+      "ResearchAdjacentBrief": {
+        "properties": {
+          "claim": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claim"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "label",
+          "title"
+        ],
+        "title": "ResearchAdjacentBrief",
+        "type": "object"
+      },
+      "ResearchBriefDetailResponse": {
+        "properties": {
+          "archive_base_url": {
+            "title": "Archive Base Url",
+            "type": "string"
+          },
+          "archive_path": {
+            "title": "Archive Path",
+            "type": "string"
+          },
+          "archive_url": {
+            "title": "Archive Url",
+            "type": "string"
+          },
+          "call": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchCall"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content_markdown": {
+            "title": "Content Markdown",
+            "type": "string"
+          },
+          "content_sha256": {
+            "title": "Content Sha256",
+            "type": "string"
+          },
+          "coverage_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Date"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "fetched_at": {
+            "title": "Fetched At",
+            "type": "string"
+          },
+          "generated_at": {
+            "title": "Generated At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchAdjacentBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prev": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchAdjacentBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "session": {
+            "enum": [
+              "morning",
+              "preopen",
+              "intraday",
+              "afterhours"
+            ],
+            "title": "Session",
+            "type": "string"
+          },
+          "source_path": {
+            "title": "Source Path",
+            "type": "string"
+          },
+          "source_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Revision"
+          },
+          "source_system": {
+            "const": "FINHUB",
+            "default": "FINHUB",
+            "title": "Source System",
+            "type": "string"
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "structured": {
+            "title": "Structured",
+            "type": "boolean"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "morning",
+              "preopen"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "session",
+          "type",
+          "revision",
+          "label",
+          "title",
+          "summary",
+          "structured",
+          "archive_path",
+          "archive_url",
+          "source_path",
+          "content_sha256",
+          "schema_version",
+          "generated_at",
+          "fetched_at",
+          "archive_base_url",
+          "content_markdown"
+        ],
+        "title": "ResearchBriefDetailResponse",
+        "type": "object"
+      },
+      "ResearchBriefSummary": {
+        "properties": {
+          "archive_path": {
+            "title": "Archive Path",
+            "type": "string"
+          },
+          "archive_url": {
+            "title": "Archive Url",
+            "type": "string"
+          },
+          "call": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchCall"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content_sha256": {
+            "title": "Content Sha256",
+            "type": "string"
+          },
+          "coverage_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Date"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "session": {
+            "enum": [
+              "morning",
+              "preopen",
+              "intraday",
+              "afterhours"
+            ],
+            "title": "Session",
+            "type": "string"
+          },
+          "source_path": {
+            "title": "Source Path",
+            "type": "string"
+          },
+          "structured": {
+            "title": "Structured",
+            "type": "boolean"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "morning",
+              "preopen"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "session",
+          "type",
+          "revision",
+          "label",
+          "title",
+          "summary",
+          "structured",
+          "archive_path",
+          "archive_url",
+          "source_path",
+          "content_sha256"
+        ],
+        "title": "ResearchBriefSummary",
+        "type": "object"
+      },
+      "ResearchCall": {
+        "properties": {
+          "basis": {
+            "default": "",
+            "title": "Basis",
+            "type": "string"
+          },
+          "claim": {
+            "title": "Claim",
+            "type": "string"
+          },
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "confidence_label": {
+            "title": "Confidence Label",
+            "type": "string"
+          },
+          "falsifier": {
+            "default": "",
+            "title": "Falsifier",
+            "type": "string"
+          },
+          "review": {
+            "default": "",
+            "title": "Review",
+            "type": "string"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "verdict": {
+            "enum": [
+              "pending",
+              "hit",
+              "partial",
+              "mixed",
+              "missed",
+              "falsified",
+              "logged"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "verdict_label": {
+            "title": "Verdict Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim",
+          "confidence",
+          "confidence_label",
+          "verdict",
+          "verdict_label"
+        ],
+        "title": "ResearchCall",
+        "type": "object"
+      },
+      "ResearchExecutionCheckCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "brief_date": {
+            "anyOf": [
+              {
+                "maxLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief Date"
+          },
+          "brief_id": {
+            "maxLength": 80,
+            "minLength": 10,
+            "title": "Brief Id",
+            "type": "string"
+          },
+          "coverage_date": {
+            "anyOf": [
+              {
+                "maxLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Date"
+          },
+          "excerpt": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "execution_status": {
+            "enum": [
+              "FOLLOWED",
+              "NO_ACTION_PLANNED",
+              "DEVIATED",
+              "ADJUSTED_WITH_REASON",
+              "MISSED_EXECUTION",
+              "INSUFFICIENT_EVIDENCE"
+            ],
+            "title": "Execution Status",
+            "type": "string"
+          },
+          "linked_position_public_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Linked Position Public Ids",
+            "type": "array"
+          },
+          "next_improvement": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Next Improvement",
+            "type": "string"
+          },
+          "personal_plan": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Personal Plan",
+            "type": "string"
+          },
+          "plan_timing": {
+            "default": "POST_HOC",
+            "enum": [
+              "PRE_TRADE",
+              "POST_HOC"
+            ],
+            "title": "Plan Timing",
+            "type": "string"
+          },
+          "reflection_note": {
+            "default": "",
+            "maxLength": 3000,
+            "title": "Reflection Note",
+            "type": "string"
+          },
+          "source_revision": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Revision"
+          },
+          "subject_label": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Subject Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "brief_id",
+          "excerpt",
+          "execution_status"
+        ],
+        "title": "ResearchExecutionCheckCreate",
+        "type": "object"
+      },
+      "ResearchExecutionCheckResponse": {
+        "properties": {
+          "brief_date": {
+            "title": "Brief Date",
+            "type": "string"
+          },
+          "brief_id": {
+            "title": "Brief Id",
+            "type": "string"
+          },
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "coverage_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Date"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "execution_status": {
+            "enum": [
+              "FOLLOWED",
+              "NO_ACTION_PLANNED",
+              "DEVIATED",
+              "ADJUSTED_WITH_REASON",
+              "MISSED_EXECUTION",
+              "INSUFFICIENT_EVIDENCE"
+            ],
+            "title": "Execution Status",
+            "type": "string"
+          },
+          "linked_position_public_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Linked Position Public Ids",
+            "type": "array"
+          },
+          "next_improvement": {
+            "title": "Next Improvement",
+            "type": "string"
+          },
+          "personal_plan": {
+            "title": "Personal Plan",
+            "type": "string"
+          },
+          "plan_timing": {
+            "enum": [
+              "PRE_TRADE",
+              "POST_HOC"
+            ],
+            "title": "Plan Timing",
+            "type": "string"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "reflection_note": {
+            "title": "Reflection Note",
+            "type": "string"
+          },
+          "source_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Revision"
+          },
+          "source_system": {
+            "const": "FINHUB",
+            "default": "FINHUB",
+            "title": "Source System",
+            "type": "string"
+          },
+          "subject_label": {
+            "title": "Subject Label",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_id",
+          "brief_id",
+          "brief_date",
+          "subject_label",
+          "excerpt",
+          "personal_plan",
+          "plan_timing",
+          "execution_status",
+          "reflection_note",
+          "next_improvement",
+          "linked_position_public_ids",
+          "checked_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ResearchExecutionCheckResponse",
+        "type": "object"
+      },
+      "ResearchExecutionCheckUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "excerpt": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "execution_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "FOLLOWED",
+                  "NO_ACTION_PLANNED",
+                  "DEVIATED",
+                  "ADJUSTED_WITH_REASON",
+                  "MISSED_EXECUTION",
+                  "INSUFFICIENT_EVIDENCE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Status"
+          },
+          "linked_position_public_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Position Public Ids"
+          },
+          "next_improvement": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Improvement"
+          },
+          "personal_plan": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personal Plan"
+          },
+          "plan_timing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PRE_TRADE",
+                  "POST_HOC"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Timing"
+          },
+          "reflection_note": {
+            "anyOf": [
+              {
+                "maxLength": 3000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reflection Note"
+          },
+          "subject_label": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Label"
+          }
+        },
+        "title": "ResearchExecutionCheckUpdate",
+        "type": "object"
+      },
+      "ResearchFeedCounts": {
+        "properties": {
+          "pending_review": {
+            "minimum": 0.0,
+            "title": "Pending Review",
+            "type": "integer"
+          },
+          "read_only": {
+            "minimum": 0.0,
+            "title": "Read Only",
+            "type": "integer"
+          },
+          "structured": {
+            "minimum": 0.0,
+            "title": "Structured",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "verdicts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Verdicts",
+            "type": "object"
+          },
+          "with_call": {
+            "minimum": 0.0,
+            "title": "With Call",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "with_call",
+          "structured",
+          "pending_review",
+          "read_only"
+        ],
+        "title": "ResearchFeedCounts",
+        "type": "object"
+      },
+      "ResearchFeedIndexResponse": {
+        "properties": {
+          "archive_base_url": {
+            "title": "Archive Base Url",
+            "type": "string"
+          },
+          "briefs": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchBriefSummary"
+            },
+            "title": "Briefs",
+            "type": "array"
+          },
+          "counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchFeedCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched At"
+          },
+          "generated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated At"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchBriefSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schema_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Version"
+          },
+          "source_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Revision"
+          },
+          "source_system": {
+            "const": "FINHUB",
+            "default": "FINHUB",
+            "title": "Source System",
+            "type": "string"
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "READY",
+              "STALE",
+              "UNCONFIGURED",
+              "UNAVAILABLE"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "archive_base_url"
+        ],
+        "title": "ResearchFeedIndexResponse",
         "type": "object"
       },
       "ReviewInboxCounts": {
@@ -5453,6 +6775,359 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "ValuationAccount": {
+        "properties": {
+          "broker": {
+            "title": "Broker",
+            "type": "string"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "public_id",
+          "name",
+          "broker",
+          "latest",
+          "stale"
+        ],
+        "title": "ValuationAccount",
+        "type": "object"
+      },
+      "ValuationCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,21}0*$)\\d{0,12}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "USD",
+              "HKD",
+              "USDT"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency",
+          "as_of"
+        ],
+        "title": "ValuationCreate",
+        "type": "object"
+      },
+      "ValuationExport": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          },
+          "format": {
+            "const": "account-valuations.v1",
+            "title": "Format",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "snapshot_count": {
+            "title": "Snapshot Count",
+            "type": "integer"
+          },
+          "snapshots": {
+            "items": {
+              "$ref": "#/components/schemas/ValuationResponse"
+            },
+            "title": "Snapshots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "exported_at",
+          "accounts",
+          "snapshots",
+          "snapshot_count",
+          "sha256"
+        ],
+        "title": "ValuationExport",
+        "type": "object"
+      },
+      "ValuationOverview": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/ValuationAccount"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "missing_account_count": {
+            "title": "Missing Account Count",
+            "type": "integer"
+          },
+          "stale_account_count": {
+            "title": "Stale Account Count",
+            "type": "integer"
+          },
+          "stale_after_days": {
+            "title": "Stale After Days",
+            "type": "integer"
+          },
+          "subtotals": {
+            "items": {
+              "$ref": "#/components/schemas/ValuationSubtotal"
+            },
+            "title": "Subtotals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "stale_after_days",
+          "accounts",
+          "subtotals",
+          "missing_account_count",
+          "stale_account_count"
+        ],
+        "title": "ValuationOverview",
+        "type": "object"
+      },
+      "ValuationResponse": {
+        "properties": {
+          "account_public_id": {
+            "title": "Account Public Id",
+            "type": "string"
+          },
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "USD",
+              "HKD",
+              "USDT"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "revision_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Of"
+          },
+          "revision_reason": {
+            "title": "Revision Reason",
+            "type": "string"
+          },
+          "source": {
+            "const": "MANUAL",
+            "title": "Source",
+            "type": "string"
+          },
+          "superseded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By"
+          }
+        },
+        "required": [
+          "public_id",
+          "account_public_id",
+          "amount",
+          "currency",
+          "as_of",
+          "source",
+          "note",
+          "revision_of",
+          "revision_reason",
+          "superseded_by",
+          "recorded_at"
+        ],
+        "title": "ValuationResponse",
+        "type": "object"
+      },
+      "ValuationRevision": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,21}0*$)\\d{0,12}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "USD",
+              "HKD",
+              "USDT"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency",
+          "as_of",
+          "reason"
+        ],
+        "title": "ValuationRevision",
+        "type": "object"
+      },
+      "ValuationSubtotal": {
+        "properties": {
+          "account_count": {
+            "title": "Account Count",
+            "type": "integer"
+          },
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "USD",
+              "HKD",
+              "USDT"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "newest_as_of": {
+            "format": "date-time",
+            "title": "Newest As Of",
+            "type": "string"
+          },
+          "oldest_as_of": {
+            "format": "date-time",
+            "title": "Oldest As Of",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "amount",
+          "account_count",
+          "oldest_as_of",
+          "newest_as_of"
+        ],
+        "title": "ValuationSubtotal",
+        "type": "object"
+      },
       "ValueStatusEnum": {
         "enum": [
           "ESTIMATED",
@@ -5495,6 +7170,300 @@
           }
         },
         "summary": "Root"
+      }
+    },
+    "/api/account-valuations": {
+      "get": {
+        "operationId": "overview_api_account_valuations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Overview",
+        "tags": [
+          "Account Valuations"
+        ]
+      }
+    },
+    "/api/account-valuations/accounts/{account_public_id}": {
+      "get": {
+        "operationId": "history_api_account_valuations_accounts__account_public_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_public_id",
+            "required": true,
+            "schema": {
+              "title": "Account Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ValuationResponse"
+                  },
+                  "title": "Response History Api Account Valuations Accounts  Account Public Id  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "History",
+        "tags": [
+          "Account Valuations"
+        ]
+      },
+      "post": {
+        "operationId": "create_api_account_valuations_accounts__account_public_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_public_id",
+            "required": true,
+            "schema": {
+              "title": "Account Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValuationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create",
+        "tags": [
+          "Account Valuations"
+        ]
+      }
+    },
+    "/api/account-valuations/export": {
+      "get": {
+        "operationId": "export_api_account_valuations_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Export",
+        "tags": [
+          "Account Valuations"
+        ]
+      }
+    },
+    "/api/account-valuations/{snapshot_public_id}": {
+      "get": {
+        "operationId": "detail_api_account_valuations__snapshot_public_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_public_id",
+            "required": true,
+            "schema": {
+              "title": "Snapshot Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Detail",
+        "tags": [
+          "Account Valuations"
+        ]
+      }
+    },
+    "/api/account-valuations/{snapshot_public_id}/revisions": {
+      "post": {
+        "operationId": "revise_api_account_valuations__snapshot_public_id__revisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_public_id",
+            "required": true,
+            "schema": {
+              "title": "Snapshot Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValuationRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revise",
+        "tags": [
+          "Account Valuations"
+        ]
       }
     },
     "/api/accounts": {
@@ -9090,6 +11059,633 @@
         "summary": "Get Position Truth Lifecycle",
         "tags": [
           "positions"
+        ]
+      }
+    },
+    "/api/research/briefs/{brief_id}": {
+      "get": {
+        "operationId": "read_research_brief_api_research_briefs__brief_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brief_id",
+            "required": true,
+            "schema": {
+              "title": "Brief Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Refresh",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchBriefDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read Research Brief",
+        "tags": [
+          "Research"
+        ]
+      }
+    },
+    "/api/research/checks": {
+      "get": {
+        "operationId": "get_checks_api_research_checks_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "brief_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Brief Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResearchExecutionCheckResponse"
+                  },
+                  "title": "Response Get Checks Api Research Checks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Checks",
+        "tags": [
+          "Research"
+        ]
+      },
+      "post": {
+        "operationId": "add_check_api_research_checks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchExecutionCheckCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchExecutionCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Add Check",
+        "tags": [
+          "Research"
+        ]
+      }
+    },
+    "/api/research/checks/{check_public_id}": {
+      "delete": {
+        "operationId": "remove_check_api_research_checks__check_public_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_public_id",
+            "required": true,
+            "schema": {
+              "title": "Check Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Check",
+        "tags": [
+          "Research"
+        ]
+      },
+      "patch": {
+        "operationId": "edit_check_api_research_checks__check_public_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_public_id",
+            "required": true,
+            "schema": {
+              "title": "Check Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchExecutionCheckUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchExecutionCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Edit Check",
+        "tags": [
+          "Research"
+        ]
+      }
+    },
+    "/api/research/cross-review/preview": {
+      "post": {
+        "operationId": "preview_cross_review_api_research_cross_review_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrossReviewPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrossReviewPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Preview Cross Review",
+        "tags": [
+          "Research"
+        ]
+      }
+    },
+    "/api/research/index": {
+      "get": {
+        "operationId": "read_research_index_api_research_index_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Refresh",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "morning",
+                    "preopen",
+                    "intraday",
+                    "afterhours"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          },
+          {
+            "in": "query",
+            "name": "verdict",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "hit",
+                    "partial",
+                    "mixed",
+                    "missed",
+                    "falsified",
+                    "logged",
+                    "read_only"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Verdict"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchFeedIndexResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read Research Index",
+        "tags": [
+          "Research"
+        ]
+      }
+    },
+    "/api/research/links/{link_public_id}": {
+      "delete": {
+        "operationId": "remove_position_link_api_research_links__link_public_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link_public_id",
+            "required": true,
+            "schema": {
+              "title": "Link Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Position Link",
+        "tags": [
+          "Research"
+        ]
+      },
+      "patch": {
+        "operationId": "edit_position_link_api_research_links__link_public_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link_public_id",
+            "required": true,
+            "schema": {
+              "title": "Link Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PositionResearchLinkUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionResearchLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Edit Position Link",
+        "tags": [
+          "Research"
+        ]
+      }
+    },
+    "/api/research/positions/{position_public_id}/links": {
+      "get": {
+        "operationId": "get_position_links_api_research_positions__position_public_id__links_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "position_public_id",
+            "required": true,
+            "schema": {
+              "title": "Position Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PositionResearchLinkResponse"
+                  },
+                  "title": "Response Get Position Links Api Research Positions  Position Public Id  Links Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Position Links",
+        "tags": [
+          "Research"
+        ]
+      },
+      "post": {
+        "operationId": "add_position_link_api_research_positions__position_public_id__links_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "position_public_id",
+            "required": true,
+            "schema": {
+              "title": "Position Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PositionResearchLinkCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionResearchLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Add Position Link",
+        "tags": [
+          "Research"
         ]
       }
     },

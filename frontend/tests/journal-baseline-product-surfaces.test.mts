@@ -44,8 +44,8 @@ test('daily and trade-entry surfaces do not imply market data availability', () 
   assert.match(newPosition, /\{ value: 'STOCK', label:/)
   assert.match(newPosition, /\{ value: 'FUND', label:/)
   assert.match(newPosition, /\{ value: 'CRYPTO', label:/)
-  assert.match(newPosition, /value="SPOT"/)
-  assert.match(newPosition, /value="USD"/)
+  assert.match(newPosition, /instrument: 'SPOT'/)
+  assert.match(newPosition, /currency: 'USD'/)
 })
 
 test('account and lifecycle surfaces avoid unsupported valuation claims', () => {

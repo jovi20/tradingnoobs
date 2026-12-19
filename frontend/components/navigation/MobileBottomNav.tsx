@@ -2,14 +2,20 @@
 
 import Link from 'next/link'
 import {
-    Briefcase, Calendar, Clock3, FileText, LayoutDashboard, Layers, Settings,
+    BookOpen, Wallet, Briefcase, Calendar, Clock3, FileText, LayoutDashboard, Layers, Settings,
 } from 'lucide-react'
 
 import { cn } from '@/lib/cn'
-import { isNavigationItemActive, type NavigationItem } from '@/lib/navigation'
+import {
+    getMobileBottomNavigationItems,
+    isNavigationItemActive,
+    type NavigationItem,
+} from '@/lib/navigation'
 
 const iconMap = {
     timeline: Clock3,
+    research: BookOpen,
+    assets: Wallet,
     dashboard: LayoutDashboard,
     positions: Briefcase,
     strategies: Layers,
@@ -26,8 +32,8 @@ interface MobileBottomNavProps {
 }
 
 export function MobileBottomNav({ items, pathname }: MobileBottomNavProps) {
-    // Admin ops surfaces are desktop-first; keep the mobile bar to the product + settings.
-    const visible = items.filter((item) => item.section !== 'ops')
+    // Admin ops are desktop-first and settings lives in the top bar account menu on mobile.
+    const visible = getMobileBottomNavigationItems(items)
 
     return (
         <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas/92 pb-safe backdrop-blur-md md:hidden">

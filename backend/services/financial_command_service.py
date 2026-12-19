@@ -34,12 +34,12 @@ class FinancialCommandBegin:
     replay_response: dict | list | str | int | float | bool | None
 
 
-def lock_owned_account(
+def _owned_account_query(
     db: Session,
     *,
     user_id: int,
     account_public_id: str,
-) -> TradingAccount | None:
+):
     query = db.query(TradingAccount).filter(TradingAccount.user_id == user_id)
     if account_public_id.isdigit():
         query = query.filter(
@@ -48,7 +48,38 @@ def lock_owned_account(
         )
     else:
         query = query.filter(TradingAccount.public_id == account_public_id)
-    account = query.with_for_update().first()
+    return query
+
+
+def get_owned_account(
+    db: Session,
+    *,
+    user_id: int,
+    account_public_id: str,
+) -> TradingAccount | None:
+    """Read an owned trading account without acquiring a row write lock."""
+    return _owned_account_query(
+        db,
+        user_id=user_id,
+        account_public_id=account_public_id,
+    ).first()
+
+
+def lock_owned_account(
+    db: Session,
+    *,
+    user_id: int,
+    account_public_id: str,
+) -> TradingAccount | None:
+    account = (
+        _owned_account_query(
+            db,
+            user_id=user_id,
+            account_public_id=account_public_id,
+        )
+        .with_for_update()
+        .first()
+    )
     if account is not None and db.get_bind().dialect.name == "sqlite":
         db.execute(
             text(

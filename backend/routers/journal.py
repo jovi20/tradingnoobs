@@ -18,7 +18,7 @@ MAX_ENTRIES_PER_DAY = 5
 
 
 @router.get("", response_model=List[JournalEntryResponse])
-async def get_all_entries(
+def get_all_entries(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -29,7 +29,7 @@ async def get_all_entries(
 
 
 @router.get("/{entry_date}", response_model=List[JournalEntryResponse])
-async def get_entries_by_date(
+def get_entries_by_date(
     entry_date: date,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -42,7 +42,7 @@ async def get_entries_by_date(
 
 
 @router.post("", response_model=JournalEntryResponse, status_code=status.HTTP_201_CREATED)
-async def create_entry(
+def create_entry(
     entry_data: JournalEntryCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -72,7 +72,7 @@ async def create_entry(
 
 
 @router.patch("/{entry_id}", response_model=JournalEntryResponse)
-async def update_entry(
+def update_entry(
     entry_id: int,
     entry_data: JournalEntryUpdate,
     current_user: User = Depends(get_current_user),
@@ -96,7 +96,7 @@ async def update_entry(
 
 
 @router.delete("/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_entry(
+def delete_entry(
     entry_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)

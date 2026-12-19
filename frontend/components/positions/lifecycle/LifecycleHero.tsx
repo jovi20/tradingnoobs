@@ -32,6 +32,12 @@ export function LifecycleHero({ lifecycle }: LifecycleHeroProps) {
                             <MetricTile key={item.label} label={item.label} value={item.value} detail="由交易事件汇总" />
                         ))}
                     </div>
+                    {lifecycle.totalFees != null && (
+                        <p className="mt-3 text-sm text-ink-muted tn-nums">
+                            单列手续费合计 {Number(lifecycle.totalFees).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 8 })} {lifecycle.baseCurrency}
+                            {lifecycle.openQuantity > 0 && '，含未平仓部分。已实现净盈亏只扣除已平仓部分的费用。'}
+                        </p>
+                    )}
                     <div className="mt-6 rounded-lg border border-line bg-panel-subtle p-5">
                         <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-ai">交易假设</p>
                         <p className="mt-3 text-sm leading-6 text-ink-soft">{lifecycle.thesis || '这笔交易还没有结构化交易假设。'}</p>

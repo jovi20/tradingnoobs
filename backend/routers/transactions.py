@@ -36,6 +36,7 @@ from services.financial_command_service import (
     begin_financial_command,
     complete_financial_command,
     financial_request_id,
+    get_owned_account,
     lock_owned_account,
     permanently_forbid_account_hard_delete,
 )
@@ -228,7 +229,7 @@ def list_transactions(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    account = lock_owned_account(
+    account = get_owned_account(
         db,
         user_id=current_user.id,
         account_public_id=account_id,

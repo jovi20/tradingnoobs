@@ -1,0 +1,62 @@
+name: tn-personal
+services:
+  db:
+    image: postgres:16.14-alpine
+    network_mode: none
+    entrypoint: ["/bin/sh", "-ec", 'export POSTGRES_PASSWORD=$$(cat /proc/sys/kernel/random/uuid); exec docker-entrypoint.sh "$$@"', "--"]
+    restart: unless-stopped
+    mem_limit: 160m
+    environment:
+      POSTGRES_DB: journal
+      # Only the application shares this private socket. Reject TCP even if enabled later.
+      POSTGRES_HOST_AUTH_METHOD: reject
+      POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=reject
+    command: ["postgres", "-c", "listen_addresses=", "-c", "shared_buffers=32MB", "-c", "work_mem=2MB", "-c", "maintenance_work_mem=16MB", "-c", "max_connections=20", "-c", "max_parallel_workers_per_gather=0"]
+    volumes:
+      - data:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./socket.sh:/docker-entrypoint-initdb.d/socket.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "journal", "-d", "journal"]
+      interval: 10s
+      timeout: 3s
+      retries: 8
+    logging: &logs
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
+  api:
+    image: tn-journal:local
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+    mem_limit: 230m
+    ports: ["127.0.0.1:18016:8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg2://journal@/journal?host=/var/run/postgresql
+      AUTO_CREATE_SCHEMA: "false"
+      ENV_NAME: production
+      DEPLOYMENT_CAPABILITY_ALLOWLIST: ""
+      RELEASE_PROFILE: JOURNAL_BASELINE
+      CORS_ORIGINS: https://tn.101465.xyz
+      ACCESS_TOKEN_EXPIRE_MINUTES: "1440"
+      ACCESS_ISSUER: https://jov.cloudflareaccess.com
+      ACCESS_AUD: 431a4936c4b0e58e2e78e57f7c2993467100cc3cf6165d0012619e322fbf8e5e
+      OWNER_EMAIL: ${OWNER_EMAIL:?Set the approved personal email}
+      FINHUB_ARCHIVE_BASE_URL: https://finhub.101465.xyz
+      FINHUB_FEED_BASE_URL: ${FINHUB_FEED_BASE_URL:-}
+      FINHUB_ACCESS_CLIENT_ID: ${FINHUB_ACCESS_CLIENT_ID:-}
+      FINHUB_ACCESS_CLIENT_SECRET: ${FINHUB_ACCESS_CLIENT_SECRET:-}
+      UPLOAD_DIR: /tmp/uploads
+    volumes:
+      - socket:/var/run/postgresql:ro
+      - /run/tn-personal:/run/tn-personal:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=48m
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: *logs
+volumes:
+  data:
+  socket:

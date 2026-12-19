@@ -20,12 +20,14 @@ import {
     adaptPosition,
     adaptTradingAccounts,
     buildTruthTradeEventFromBatchForm,
+    tradeFeeFields,
     normalizeReleasePositionIdentityInput,
     PositionViewModel,
     ReleasePositionIdentityField,
     TradingAccountViewModel
 } from '@/lib/adapters/trading'
 import DateTimePicker from '@/components/DateTimePicker'
+import { TradeFeeField } from '@/components/positions/TradeFeeField'
 import CustomSelect from '@/components/CustomSelect'
 import { JOURNAL_BETA_RELEASE_CONTRACT } from '@/lib/generated/release-contract'
 
@@ -49,6 +51,7 @@ type NewPositionFormState = Omit<PositionIdentityInput, 'metadata'> & {
     strategy_id?: number
     entry_price: string
     quantity: string
+    fee: string
     entry_time: string
     entry_reason: string
     entry_emotion: string
@@ -166,6 +169,7 @@ export default function NewPositionPage() {
         strategy_id: undefined,
         entry_price: '',
         quantity: '',
+        fee: '',
         entry_time: new Date().toISOString(),
         entry_reason: '',
         entry_emotion: '',
@@ -310,6 +314,7 @@ export default function NewPositionPage() {
                 strategy_id: finalForm.strategy_id,
                 entry_price: parseFloat(finalForm.entry_price),
                 quantity: parseFloat(finalForm.quantity),
+                ...tradeFeeFields(finalForm.fee, finalForm.metadata.currency),
                 entry_time: finalForm.entry_time,
                 entry_reason: finalForm.entry_reason || undefined,
                 entry_emotion: finalForm.entry_emotion || undefined,
@@ -440,7 +445,7 @@ export default function NewPositionPage() {
             const truthPositionPublicId = truthData?.data?.position_summary?.public_id
 
             if (truthPositionPublicId) {
-                const truthEvent = buildTruthTradeEventFromBatchForm(batchData, targetPosition)
+                const truthEvent = buildTruthTradeEventFromBatchForm(batchData, targetPosition, normalizedForm.fee)
                 const serializedPayload = JSON.stringify({
                     positionPublicId: truthPositionPublicId,
                     event: truthEvent,
@@ -500,12 +505,15 @@ export default function NewPositionPage() {
                 >
                     <ArrowLeft className="w-5 h-5" />
                 </Link>
-                <h1 className="text-2xl font-bold">新增交易</h1>
+                <div>
+                    <h1 className="text-2xl font-bold">新增交易</h1>
+                    <p className="mt-1 text-sm text-ink-muted">先记下成交，理由和复盘可以稍后补充。</p>
+                </div>
             </div>
 
             {/* Error */}
             {error && (
-                <div className="mb-6 p-4 rounded-md bg-loss/8 dark:bg-loss/8 text-loss animate-in fade-in slide-in-from-top-2">
+                <div role="alert" className="mb-6 p-4 rounded-md bg-loss/8 dark:bg-loss/8 text-loss animate-in fade-in slide-in-from-top-2">
                     {error}
                 </div>
             )}
@@ -606,27 +614,6 @@ export default function NewPositionPage() {
                         </div>
                     </div>
 
-                    {/* Strategy & Multi-dimensional Attributes */}
-                    <div>
-                        <div>
-                            <label className="block text-sm font-medium mb-2">策略（可选）</label>
-                            <CustomSelect
-                                ariaLabel="交易策略"
-                                options={[
-                                    { value: '', label: '不关联策略' },
-                                    ...strategies.map(s => ({ value: s.id, label: s.name }))
-                                ]}
-                                value={form.strategy_id || ''}
-                                onChange={val => {
-                                    const strategyId = val ? (typeof val === 'string' ? parseInt(val) : val) : undefined
-                                    // Reset checklist responses when strategy changes
-                                    setForm({ ...form, strategy_id: strategyId, checklist_responses: {} })
-                                }}
-                                placeholder="选择交易策略"
-                            />
-                        </div>
-                    </div>
-
                     {/* Metadata Detail Section */}
                     <div className="pt-4 border-t border-line">
                         <div className="flex items-center gap-2 mb-4 text-ink-muted">
@@ -687,35 +674,14 @@ export default function NewPositionPage() {
                                     spellCheck={false}
                                 />
                             </div>
-                            <div>
-                                <label className="block text-[10px] uppercase font-bold text-ink-faint mb-1">计价货币</label>
-                                <CustomSelect
-                                    ariaLabel="计价货币"
-                                    size="sm"
-                                    options={[
-                                        { value: 'USD', label: '美元 (USD)' },
-                                    ]}
-                                    value="USD"
-                                    onChange={() => undefined}
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-[10px] uppercase font-bold text-ink-faint mb-1">工具类型</label>
-                                <CustomSelect
-                                    ariaLabel="工具类型"
-                                    size="sm"
-                                    options={[
-                                        { value: 'SPOT', label: '现货 (SPOT)' },
-                                    ]}
-                                    value="SPOT"
-                                    onChange={() => undefined}
-                                />
-                            </div>
                         </div>
+                        <p className="mt-3 text-xs leading-5 text-ink-muted">
+                            当前仅支持 USD 计价的美股股票、基金和加密现货。期权、港股与 USDT 记账尚未开放。
+                        </p>
                     </div>
                 </div>
 
-                {/* Inline Checklist Removed - Replaced by Modal */}
+                {/* Entry fields stay separate from optional reflection. */}
 
                 {/* Entry Details */}
                 <div className="card p-6 space-y-4 relative z-10">
@@ -750,41 +716,7 @@ export default function NewPositionPage() {
                         </div>
                     </div>
 
-                    {/* Phase 1: Plan Drift Detection - Plan Prices */}
-                    <div className="border-t border-line pt-4">
-                        <div className="flex items-center gap-2 mb-3 text-ink-muted">
-                            <Info className="w-4 h-4" />
-                            <span className="text-xs font-semibold uppercase tracking-wider">计划价格（可选）</span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <label htmlFor="position-planned-entry-price" className="block text-xs text-ink-muted mb-1">计划入场价</label>
-                                <input
-                                    id="position-planned-entry-price"
-                                    type="number"
-                                    step="any"
-                                    value={form.planned_entry_price}
-                                    onChange={e => setForm({ ...form, planned_entry_price: e.target.value })}
-                                    className="input py-1 text-sm h-9"
-                                    placeholder="计划入场价格"
-                                />
-                            </div>
-                            <div>
-                                <label htmlFor="position-planned-stop-loss" className="block text-xs text-ink-muted mb-1">计划止损价</label>
-                                <input
-                                    id="position-planned-stop-loss"
-                                    type="number"
-                                    step="any"
-                                    value={form.planned_stop_loss}
-                                    onChange={e => setForm({ ...form, planned_stop_loss: e.target.value })}
-                                    className="input py-1 text-sm h-9"
-                                    placeholder="计划止损价格"
-                                />
-                            </div>
-                        </div>
-                        <p className="text-xs text-ink-faint mt-2">用于交易后对比计划与实际执行的偏移</p>
-                    </div>
-
+                    <TradeFeeField value={form.fee} onChange={fee => setForm({ ...form, fee })} />
                     <DateTimePicker
                         timeZone={user?.timezone}
                         label="入场时间"
@@ -794,54 +726,115 @@ export default function NewPositionPage() {
                     />
 
                     <div>
-                        <label htmlFor="position-entry-reason" className="block text-sm font-medium mb-2">入场理由</label>
+                        <label htmlFor="position-entry-reason" className="block text-sm font-medium mb-2">入场理由（可稍后补充）</label>
                         <textarea
                             id="position-entry-reason"
                             value={form.entry_reason}
                             onChange={e => setForm({ ...form, entry_reason: e.target.value })}
                             className="input"
                             rows={3}
-                            placeholder="为什么选择在这个时机入场？"
+                            placeholder="用一句话记下这次操作的原因"
                         />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-sm font-medium mb-2">入场情绪</label>
-                            <CustomSelect
-                                ariaLabel="入场情绪"
-                                options={[
-                                    { value: '', label: '选择情绪' },
-                                    { value: 'confident', label: '自信 😎' },
-                                    { value: 'calm', label: '平静 😌' },
-                                    { value: 'excited', label: '兴奋 🤩' },
-                                    { value: 'anxious', label: '焦虑 😰' },
-                                    { value: 'fomo', label: 'FOMO 😱' },
-                                    { value: 'revenge', label: '报复交易 😤' },
-                                ]}
-                                value={form.entry_emotion}
-                                onChange={val => setForm({ ...form, entry_emotion: val })}
-                                placeholder="当前情绪"
-                            />
+                    <details className="rounded-md border border-line bg-panel-subtle p-4">
+                        <summary className="cursor-pointer rounded-sm text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40">
+                            计划、策略和情绪（可选）
+                        </summary>
+                        <div className="mt-4 space-y-4">
+                            <div>
+                                <div>
+                                    <label className="block text-sm font-medium mb-2">策略（可选）</label>
+                                    <CustomSelect
+                                        ariaLabel="交易策略"
+                                        options={[
+                                            { value: '', label: '不关联策略' },
+                                            ...strategies.map(s => ({ value: s.id, label: s.name }))
+                                        ]}
+                                        value={form.strategy_id || ''}
+                                        onChange={val => {
+                                            const strategyId = val ? (typeof val === 'string' ? parseInt(val) : val) : undefined
+                                            // Reset checklist responses when strategy changes
+                                            setForm({ ...form, strategy_id: strategyId, checklist_responses: {} })
+                                        }}
+                                        placeholder="选择交易策略"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="border-t border-line pt-4">
+                                <div className="flex items-center gap-2 mb-3 text-ink-muted">
+                                    <Info className="w-4 h-4" />
+                                    <span className="text-xs font-semibold uppercase tracking-wider">计划价格（可选）</span>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label htmlFor="position-planned-entry-price" className="block text-xs text-ink-muted mb-1">计划入场价</label>
+                                        <input
+                                            id="position-planned-entry-price"
+                                            type="number"
+                                            step="any"
+                                            value={form.planned_entry_price}
+                                            onChange={e => setForm({ ...form, planned_entry_price: e.target.value })}
+                                            className="input py-1 text-sm h-9"
+                                            placeholder="计划入场价格"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="position-planned-stop-loss" className="block text-xs text-ink-muted mb-1">计划止损价</label>
+                                        <input
+                                            id="position-planned-stop-loss"
+                                            type="number"
+                                            step="any"
+                                            value={form.planned_stop_loss}
+                                            onChange={e => setForm({ ...form, planned_stop_loss: e.target.value })}
+                                            className="input py-1 text-sm h-9"
+                                            placeholder="计划止损价格"
+                                        />
+                                    </div>
+                                </div>
+                                <p className="text-xs text-ink-faint mt-2">用于交易后对比计划与实际执行的偏移</p>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium mb-2">入场情绪</label>
+                                    <CustomSelect
+                                        ariaLabel="入场情绪"
+                                        options={[
+                                            { value: '', label: '选择情绪' },
+                                            { value: 'confident', label: '自信 😎' },
+                                            { value: 'calm', label: '平静 😌' },
+                                            { value: 'excited', label: '兴奋 🤩' },
+                                            { value: 'anxious', label: '焦虑 😰' },
+                                            { value: 'fomo', label: 'FOMO 😱' },
+                                            { value: 'revenge', label: '报复交易 😤' },
+                                        ]}
+                                        value={form.entry_emotion}
+                                        onChange={val => setForm({ ...form, entry_emotion: val })}
+                                        placeholder="当前情绪"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium mb-2">信心指数</label>
+                                    <CustomSelect
+                                        ariaLabel="信心指数"
+                                        options={[
+                                            { value: '', label: '选择信心' },
+                                            { value: 1, label: '1 - 很低' },
+                                            { value: 2, label: '2 - 较低' },
+                                            { value: 3, label: '3 - 一般' },
+                                            { value: 4, label: '4 - 较高' },
+                                            { value: 5, label: '5 - 非常高' },
+                                        ]}
+                                        value={form.entry_confidence || ''}
+                                        onChange={val => setForm({ ...form, entry_confidence: val ? (typeof val === 'string' ? parseInt(val) : val) : undefined })}
+                                        placeholder="交易信心"
+                                    />
+                                </div>
+                            </div>
                         </div>
-                        <div>
-                            <label className="block text-sm font-medium mb-2">信心指数</label>
-                            <CustomSelect
-                                ariaLabel="信心指数"
-                                options={[
-                                    { value: '', label: '选择信心' },
-                                    { value: 1, label: '1 - 很低' },
-                                    { value: 2, label: '2 - 较低' },
-                                    { value: 3, label: '3 - 一般' },
-                                    { value: 4, label: '4 - 较高' },
-                                    { value: 5, label: '5 - 非常高' },
-                                ]}
-                                value={form.entry_confidence || ''}
-                                onChange={val => setForm({ ...form, entry_confidence: val ? (typeof val === 'string' ? parseInt(val) : val) : undefined })}
-                                placeholder="交易信心"
-                            />
-                        </div>
-                    </div>
+                    </details>
                 </div>
 
                 {/* Submit */}

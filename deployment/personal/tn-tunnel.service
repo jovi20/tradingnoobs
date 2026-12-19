@@ -1,0 +1,19 @@
+[Unit]
+Description=Trading Noobs private Cloudflare Tunnel
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+LoadCredentialEncrypted=tunnel:/etc/credstore.encrypted/tn-tunnel
+ExecStart=/usr/local/bin/tn-cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:19016 run --token-file ${CREDENTIALS_DIRECTORY}/tunnel
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target

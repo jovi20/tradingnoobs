@@ -44,7 +44,7 @@ test('confirmed icon-only controls expose accessible names', () => {
   assert.doesNotMatch(positionDetail, /编辑行业板块/)
   assert.match(addBatch, /aria-label="返回持仓详情"/)
   assert.match(newPosition, /aria-label="返回交易记录"/)
-  assert.match(lifecycleModals, /aria-label="关闭交易叙事编辑"/)
+  assert.match(lifecycleModals, /<DialogTitle>补充交易理由<\/DialogTitle>/)
   assert.match(adminShell, /aria-label="返回产品"/)
   assert.match(adminShell, /aria-label=\{item\.label\}/)
 })

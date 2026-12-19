@@ -650,13 +650,11 @@ def test_jrn009_postgresql_guards_and_account_lock_prevent_duplicate_reversal(
                     "routers.accounts._require_release_currency",
                     return_value="EUR",
                 ):
-                    asyncio.run(
-                        update_account(
-                            "jrn009-currency-lock-account",
-                            TradingAccountUpdate(currency="EUR"),
-                            current_user=user,
-                            db=db,
-                        )
+                    update_account(
+                        "jrn009-currency-lock-account",
+                        TradingAccountUpdate(currency="EUR"),
+                        current_user=user,
+                        db=db,
                     )
             except HTTPException as exc:
                 assert exc.status_code == 409
@@ -1546,7 +1544,7 @@ def test_jrn011_postgresql_session_create_serializes_account_delete(
         with SessionLocal() as db:
             user = db.get(User, user_id)
             assert user is not None
-            asyncio.run(delete_account(account_public_id, user, db))
+            delete_account(account_public_id, user, db)
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         create_future = executor.submit(create_session)
@@ -1710,3 +1708,65 @@ def test_jrn012_postgresql_concurrent_confirm_replays_one_canonical_write(
         row_record = db.execute(select(ImportRow)).scalar_one()
         assert row_record.applied_position_public_id is not None
         assert row_record.applied_event_public_id is not None
+
+
+def test_pj002_snapshot_migration_precision_concurrency_backup_restore(
+    postgres_database: tuple[Engine, str], tmp_path: Path,
+) -> None:
+    """Exercise the production dialect, real schema triggers and pg_dump/pg_restore."""
+    from models import AccountValuationSnapshot
+    from routers.account_valuations import save_snapshot
+    from valuation_schemas import ValuationCreate, ValuationRevision
+
+    engine, database_url = postgres_database
+    _run_alembic(database_url, 'upgrade', 'e1f2a3b4c5d6')
+    _run_alembic(database_url, 'upgrade', 'head')
+    sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    with sessions() as db:
+        user = User(email='snapshot@example.com', email_normalized='snapshot@example.com', hashed_password='test', timezone='UTC')
+        db.add(user); db.flush()
+        account = TradingAccount(user_id=user.id, name='IBKR', broker='IBKR', currency='USD')
+        db.add(account); db.commit()
+        user_id, account_id, account_public_id = user.id, account.id, account.public_id
+    data = ValuationCreate(amount=Decimal('999999999999.12345678'), currency='HKD', as_of=datetime(2026, 1, 1, tzinfo=timezone.utc))
+    def write():
+        with sessions() as db:
+            return save_snapshot(db, db.get(User, user_id), account_public_id, data, 'concurrent-snapshot', 'pg-test')
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: write(), range(2)))
+    assert results[0] == results[1]
+    with sessions() as db:
+        original = db.query(AccountValuationSnapshot).one()
+        assert original.amount == Decimal('999999999999.12345678')
+        revision = ValuationRevision(amount=Decimal('-0.00000001'), currency='USDT', as_of=data.as_of, reason='Correct observation')
+        saved = save_snapshot(db, db.get(User, user_id), account_public_id, revision, 'revision', 'pg-revision', original)
+        assert saved['revision_of'] == original.public_id
+        assert db.query(AccountLedgerEntry).count() == 0
+        assert db.query(PositionEvent).count() == 0
+    for sql in ('UPDATE account_valuation_snapshots SET amount=0', 'DELETE FROM account_valuation_snapshots'):
+        with pytest.raises(DBAPIError, match='append-only'):
+            with engine.begin() as connection: connection.execute(text(sql))
+    with pytest.raises(DBAPIError, match='fk_valuation_account_owner'):
+        with engine.begin() as connection:
+            # Valid user FK but a mismatched account/owner graph must fail at the DB boundary.
+            foreign_id = connection.execute(text("INSERT INTO users (public_id, email, email_normalized, hashed_password) VALUES ('foreign-snapshot-owner', 'foreign-snapshot@example.com', 'foreign-snapshot@example.com', 'test') RETURNING id")).scalar_one()
+            connection.execute(text("INSERT INTO account_valuation_snapshots (public_id,user_id,account_id,amount,currency,as_of,source,note,revision_reason,request_id) VALUES ('invalid-owner',:user_id,:account_id,1,'USD',now(),'MANUAL','','','probe')"), {'user_id': foreign_id, 'account_id': account_id})
+    with engine.connect() as connection:
+        before = connection.execute(text('SELECT public_id,amount,currency,as_of,revision_of_id,revision_reason FROM account_valuation_snapshots ORDER BY id')).all()
+    dump = tmp_path / 'snapshots.dump'
+    pg_url = make_url(database_url).set(drivername='postgresql').render_as_string(hide_password=False)
+    subprocess.run(['pg_dump', '--dbname', pg_url, '--format=custom', '--file', str(dump)], check=True, capture_output=True, text=True)
+    with engine.begin() as connection: connection.execute(text('DROP SCHEMA public CASCADE; CREATE SCHEMA public'))
+    subprocess.run(['pg_restore', '--dbname', pg_url, '--no-owner', '--exit-on-error', str(dump)], check=True, capture_output=True, text=True)
+    with engine.connect() as connection:
+        assert connection.execute(text('SELECT public_id,amount,currency,as_of,revision_of_id,revision_reason FROM account_valuation_snapshots ORDER BY id')).all() == before
+        assert connection.execute(text('SELECT count(*) FROM idempotency_keys')).scalar_one() == 2
+    with sessions() as db:
+        replay = save_snapshot(db, db.get(User, user_id), account_public_id, data, 'concurrent-snapshot', 'after-restore')
+        assert replay == results[0]
+    with pytest.raises(DBAPIError, match='append-only'):
+        with engine.begin() as connection: connection.execute(text('DELETE FROM account_valuation_snapshots'))
+    _run_alembic(database_url, 'downgrade', 'e1f2a3b4c5d6')
+    assert 'account_valuation_snapshots' not in inspect(engine).get_table_names()
+    _run_alembic(database_url, 'upgrade', 'head')
+    assert 'account_valuation_snapshots' in inspect(engine).get_table_names()

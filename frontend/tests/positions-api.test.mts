@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { ApiRequestError, positionsAPI } from '../lib/api.ts'
+import { API_BASE, ApiRequestError, positionsAPI } from '../lib/api.ts'
 
 test('uploadImportPreview sends owner account, file, and stable idempotency key', async () => {
   const calls: Array<{ input: string | URL | Request; init?: RequestInit }> = []
   const originalFetch = globalThis.fetch
+  const configuredBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+  assert.equal(API_BASE + '/api', configuredBase.endsWith('/api') ? configuredBase : configuredBase + '/api')
   const responsePayload = {
     schema_version: 1,
     session_public_id: 'session-1',
@@ -41,7 +43,7 @@ test('uploadImportPreview sends owner account, file, and stable idempotency key'
     assert.equal(calls.length, 1)
     assert.equal(
       String(calls[0].input),
-      'http://localhost:8000/api/positions/import/upload',
+      `${API_BASE}/api/positions/import/upload`,
     )
     assert.equal(calls[0].init?.method, 'POST')
     const headers = calls[0].init?.headers as Record<string, string>
@@ -94,11 +96,11 @@ test('import session read and template download remain authenticated', async () 
     assert.equal(await blob.text(), 'asset_type,market\n')
     assert.equal(
       String(calls[0].input),
-      'http://localhost:8000/api/positions/import/sessions/session%2F1',
+      `${API_BASE}/api/positions/import/sessions/session%2F1`,
     )
     assert.equal(
       String(calls[1].input),
-      'http://localhost:8000/api/positions/import/template',
+      `${API_BASE}/api/positions/import/template`,
     )
     assert.equal(
       (calls[1].init?.headers as Record<string, string>).Authorization,
@@ -144,7 +146,7 @@ test('confirmImport sends the selected rows and stable idempotency key', async (
     assert.equal(result.status, 'COMPLETED')
     assert.equal(
       String(calls[0].input),
-      'http://localhost:8000/api/positions/import/confirm',
+      `${API_BASE}/api/positions/import/confirm`,
     )
     assert.equal(calls[0].init?.method, 'POST')
     const headers = calls[0].init?.headers as Record<string, string>
@@ -186,7 +188,7 @@ test('createTradingPositionTradeEvent posts price and quantity changes to the tr
 
     assert.equal(result.meta.source, 'MANUAL')
     assert.equal(calls.length, 1)
-    assert.equal(String(calls[0].input), 'http://localhost:8000/api/trading-positions/tp-1/events')
+    assert.equal(String(calls[0].input), `${API_BASE}/api/trading-positions/tp-1/events`)
     assert.equal(calls[0].init?.method, 'POST')
     assert.equal((calls[0].init?.headers as Record<string, string>).Authorization, 'Bearer token-1')
     assert.equal(
@@ -230,7 +232,7 @@ test('reverseTradingPositionTradeEvent posts guarded reversals to the truth even
 
     assert.equal(result.meta.source, 'MANUAL')
     assert.equal(calls.length, 1)
-    assert.equal(String(calls[0].input), 'http://localhost:8000/api/trading-positions/tp-1/events/evt-2/reverse')
+    assert.equal(String(calls[0].input), `${API_BASE}/api/trading-positions/tp-1/events/evt-2/reverse`)
     assert.equal(calls[0].init?.method, 'POST')
     assert.equal((calls[0].init?.headers as Record<string, string>).Authorization, 'Bearer token-1')
     assert.equal((calls[0].init?.headers as Record<string, string>)['Idempotency-Key'], 'reverse-key-1')
@@ -263,7 +265,7 @@ test('voidTradingPosition posts an audited idempotent whole-position void', asyn
       occurred_at: '2026-04-05T12:00:00.000Z',
       reason: 'Execution never occurred',
     }, 'void-key-1')
-    assert.equal(String(calls[0].input), 'http://localhost:8000/api/trading-positions/tp-1/void')
+    assert.equal(String(calls[0].input), `${API_BASE}/api/trading-positions/tp-1/void`)
     assert.equal(calls[0].init?.method, 'POST')
     assert.equal((calls[0].init?.headers as Record<string, string>)['Idempotency-Key'], 'void-key-1')
     assert.equal((calls[0].init?.headers as Record<string, string>)['X-Request-ID'], 'void-key-1')

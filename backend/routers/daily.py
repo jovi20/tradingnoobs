@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/daily", tags=["Daily Summary"])
 
 
 @router.get("", response_model=List[DailySummaryResponse])
-async def get_daily_summaries(
+def get_daily_summaries(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -26,7 +26,7 @@ async def get_daily_summaries(
 
 
 @router.get("/{summary_date}", response_model=DailySummaryResponse)
-async def get_daily_summary(
+def get_daily_summary(
     summary_date: date,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -44,7 +44,7 @@ async def get_daily_summary(
 
 
 @router.post("", response_model=DailySummaryResponse, status_code=status.HTTP_201_CREATED)
-async def create_daily_summary(
+def create_daily_summary(
     summary_data: DailySummaryCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -76,7 +76,7 @@ async def create_daily_summary(
 
 
 @router.patch("/{summary_date}", response_model=DailySummaryResponse)
-async def update_daily_summary(
+def update_daily_summary(
     summary_date: date,
     summary_data: DailySummaryUpdate,
     current_user: User = Depends(get_current_user),
@@ -101,7 +101,7 @@ async def update_daily_summary(
 
 
 @router.delete("/{summary_date}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_daily_summary(
+def delete_daily_summary(
     summary_date: date,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)

@@ -15,6 +15,7 @@ import { buildTruthTradeEventFromBatchForm } from '@/lib/adapters/trading'
 import { adaptLifecycleDetail, type LifecycleDetailViewModel } from '@/lib/adapters/lifecycle'
 import { getCurrencySymbol } from '@/lib/symbolUtils'
 import DateTimePicker from '@/components/DateTimePicker'
+import { TradeFeeField } from '@/components/positions/TradeFeeField'
 import CustomSelect from '@/components/CustomSelect'
 
 const TRUTH_LIFECYCLE_REQUIRED_LABEL = '审计生命周期不可用'
@@ -46,6 +47,7 @@ export default function AddBatchPage() {
         type: initType as 'ENTRY' | 'EXIT',
         price: '',
         quantity: '',
+        fee: '',
         time: new Date().toISOString(),
         reason: '',
         emotion: '',
@@ -107,7 +109,7 @@ export default function AddBatchPage() {
                 const truthEvent = buildTruthTradeEventFromBatchForm(batchData, {
                     total_quantity: currentOpenQuantity,
                     asset_metadata: position.asset_metadata,
-                })
+                }, form.fee)
                 const serializedPayload = JSON.stringify(truthEvent)
                 if (lifecycleRequestRef.current?.payload !== serializedPayload) {
                     lifecycleRequestRef.current = {
@@ -224,19 +226,23 @@ export default function AddBatchPage() {
                                 }`}
                         >
                             <ArrowDownCircle className="w-5 h-5" />
-                            <span className="font-medium">平仓</span>
+                            <span className="font-medium">减仓 / 平仓</span>
                         </button>
                     </div>
                 </div>
 
                 {/* Details */}
                 <div className="card p-6 space-y-4">
-                    <h2 className="font-semibold">{form.type === 'ENTRY' ? '加仓' : '平仓'}信息</h2>
+                    <h2 className="font-semibold">{form.type === 'ENTRY' ? '加仓' : '减仓 / 平仓'}信息</h2>
+                    {form.type === 'EXIT' && (
+                        <p className="text-sm text-ink-muted">数量小于当前持仓时记为减仓，全部退出才会平仓。</p>
+                    )}
 
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-sm font-medium mb-2">价格 *</label>
+                            <label htmlFor="trade-price" className="block text-sm font-medium mb-2">价格 *</label>
                             <input
+                                id="trade-price"
                                 required
                                 type="number"
                                 step="any"
@@ -247,7 +253,7 @@ export default function AddBatchPage() {
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-medium mb-2">
+                            <label htmlFor="trade-quantity" className="block text-sm font-medium mb-2">
                                 数量 *
                                 {form.type === 'EXIT' && (
                                     <span className="text-ink-faint font-normal ml-2">
@@ -256,6 +262,7 @@ export default function AddBatchPage() {
                                 )}
                             </label>
                             <input
+                                id="trade-quantity"
                                 required
                                 type="number"
                                 step="any"
@@ -268,6 +275,7 @@ export default function AddBatchPage() {
                         </div>
                     </div>
 
+                    <TradeFeeField value={form.fee} onChange={fee => setForm({ ...form, fee })} />
                     <div>
                         <label className="block text-sm font-medium mb-2">时间 *</label>
                         <DateTimePicker
@@ -337,7 +345,7 @@ export default function AddBatchPage() {
                     {isSubmitting ? (
                         <Loader2 className="w-5 h-5 animate-spin mx-auto" />
                     ) : (
-                        form.type === 'ENTRY' ? '确认加仓' : '确认平仓'
+                        form.type === 'ENTRY' ? '确认加仓' : Number(form.quantity) < currentOpenQuantity ? '确认减仓' : '确认平仓'
                     )}
                 </button>
             </form>

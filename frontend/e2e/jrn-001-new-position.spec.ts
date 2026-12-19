@@ -208,6 +208,13 @@ async function installApi(page: Page, handler: ApiHandler) {
             await fulfillJson(route, lifecycleResponse)
             return
         }
+        if (
+            route.request().method() === 'GET'
+            && url.pathname === `/api/research/positions/${lifecycleResponse.data.position_summary.public_id}/links`
+        ) {
+            await fulfillJson(route, [])
+            return
+        }
         unexpectedRequests.push(`${route.request().method()} ${url.pathname}`)
         await fulfillJson(route, { detail: 'Unexpected test API request' }, 500)
     })
@@ -267,8 +274,8 @@ test('complete identity preserves hedge-by-direction and ADD writes truth only',
     })
 
     await page.goto('/positions/import')
-    await expect(page.getByRole('heading', { name: '404' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: '批量导入交易' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: '导入交易预览' })).toBeVisible()
+    await expect(page.getByText('没有可用于首次导入的空账户')).toBeVisible()
 
     await page.goto('/positions/new')
     await expect(page.getByRole('heading', { name: '新增交易' })).toBeVisible()
@@ -375,11 +382,14 @@ test('non-ASCII is rejected and a duplicate-OPEN race recovers into ADD', async 
     expect(checkRequests).toEqual([])
 
     await page.getByRole('textbox', { name: '标的代码' }).fill(' btc/usd ')
+    await page.getByLabel('本笔手续费').fill('1.0025')
     await expect.poll(() => checkRequests.length).toBeGreaterThan(0)
     await page.getByRole('button', { name: '创建交易' }).click()
 
     await expect.poll(() => createBodies.length).toBe(1)
     expect(createBodies[0]).toMatchObject({
+        fee_amount: '1.0025',
+        fee_currency: 'USD',
         account_id: account.id,
         symbol: 'BTC/USD',
         exchange_code: 'COINBASE',
@@ -404,6 +414,8 @@ test('non-ASCII is rejected and a duplicate-OPEN race recovers into ADD', async 
     await expect(page.getByText('Unexpected test API request', { exact: true })).toHaveCount(0)
     expect(truthWrites[0]).toMatchObject({
         event_type: 'ADD',
+        fee_amount: '1.0025',
+        fee_currency: 'USD',
         quantity: 0.5,
         price: 66000,
         currency: 'USD',
@@ -484,3 +496,150 @@ test.describe('trade time with a UTC device and Shanghai profile', () => {
         })
     }
 })
+
+for (const [eventType, quantity, action] of [['ADD', '1', '加仓'], ['REDUCE', '1', '减仓'], ['CLOSE', '2.5', '平仓']]) {
+    test(`manual ${eventType} validates and posts the fee for the entire fill`, async ({ page }) => {
+        const writes: unknown[] = []
+        const unexpected = await installApi(page, async (route, url) => {
+            if (url.pathname !== `/api/trading-positions/${existingPosition.truth_position_public_id}/events`) return false
+            writes.push(route.request().postDataJSON())
+            await fulfillJson(route, lifecycleResponse, 201)
+            return true
+        })
+        const path = `/positions/${existingPosition.public_id}`
+        await page.goto(path + '/add-batch' + (eventType === 'ADD' ? '' : '?type=EXIT'))
+        await page.getByLabel(/^价格/).fill('120')
+        await page.getByLabel(/^数量/).fill(quantity)
+        const fee = page.getByLabel('本笔手续费')
+        const submit = page.getByRole('button', { name: '确认' + action, exact: true })
+        await fee.fill('-1')
+        await submit.click()
+        await expect(page.getByText(/手续费须为非负金额/)).toBeVisible()
+        expect(writes).toHaveLength(0)
+        await fee.fill('0.12345678')
+        await expectNoHorizontalOverflow(page)
+        await submit.click()
+        await expect(page).toHaveURL(path)
+        expect(writes).toHaveLength(1)
+        expect(writes[0]).toMatchObject({ event_type: eventType, fee_amount: '0.12345678', fee_currency: 'USD' })
+        expect(unexpected).toEqual([])
+    })
+}
+
+for (const includeOptional of [false, true]) {
+    test(`quick entry submits with optional section ${includeOptional ? 'filled then folded' : 'untouched'}`, async ({ page }) => {
+        const writes: Record<string, unknown>[] = []
+        const unexpected = await installApi(page, async (route, url) => {
+            if (url.pathname === '/api/positions/check/open') {
+                await fulfillJson(route, null)
+                return true
+            }
+            if (url.pathname === '/api/positions' && route.request().method() === 'POST') {
+                writes.push(route.request().postDataJSON())
+                await fulfillJson(route, existingPosition, 201)
+                return true
+            }
+            return false
+        })
+        await page.goto('/positions/new')
+        await expect(page.getByText('先记下成交，理由和复盘可以稍后补充。')).toBeVisible()
+        await fillTradeFields(page, 'BTC/USD')
+        await expect(page.getByLabel('本笔手续费')).toHaveAccessibleDescription(/价格已含手续费时请留空/)
+        await expect(page.getByLabel('计划入场价', { exact: true })).toBeHidden()
+        if (includeOptional) {
+            await page.getByText('计划、策略和情绪（可选）', { exact: true }).click()
+            await page.getByLabel('计划入场价', { exact: true }).fill('65000')
+            await page.getByLabel('计划止损价', { exact: true }).fill('60000')
+            await choose(page, '入场情绪', /平静/)
+            await choose(page, '信心指数', /4 - 较高/)
+            await page.getByText('计划、策略和情绪（可选）', { exact: true }).click()
+            await expect(page.getByLabel('计划入场价', { exact: true })).toBeHidden()
+        }
+        await expectNoHorizontalOverflow(page)
+        await page.getByRole('button', { name: '创建交易', exact: true }).click()
+        await expect.poll(() => writes.length).toBe(1)
+        await expect(page).toHaveURL(`/positions/${existingPosition.public_id}`)
+        expect(writes[0]).toMatchObject({ account_id: account.id, quantity: 0.5, entry_price: 66000 })
+        expect(writes[0]).not.toHaveProperty('entry_reason')
+        expect(writes[0]).not.toHaveProperty('fee_amount')
+        expect(writes[0]).not.toHaveProperty('fee_currency')
+        if (includeOptional) {
+            expect(writes[0]).toMatchObject({ planned_entry_price: 65000, planned_stop_loss: 60000, entry_emotion: 'calm', entry_confidence: 4 })
+        } else {
+            for (const field of ['strategy_id', 'planned_entry_price', 'planned_stop_loss', 'entry_emotion', 'entry_confidence']) {
+                expect(writes[0]).not.toHaveProperty(field)
+            }
+        }
+        expect(unexpected).toEqual([])
+    })
+}
+
+for (const confidence of [undefined, 4]) {
+    test(`three-question review preserves folded fields and ${confidence ?? 'missing'} confidence`, async ({ page }, testInfo) => {
+        const current: LifecycleDetailResponse = structuredClone(lifecycleResponse)
+        const node = current.data.lifecycle_thread.nodes[0]
+        node.emotion = '冷静'
+        node.note = '原有备注'
+        node.confidence = confidence
+        const writes: Record<string, unknown>[] = []
+        const unexpected = await installApi(page, async (route, url) => {
+            if (url.pathname === `/api/positions/${existingPosition.public_id}/truth-lifecycle`) {
+                await fulfillJson(route, current)
+                return true
+            }
+            if (url.pathname === `/api/trading-positions/${existingPosition.truth_position_public_id}/events/${node.node_public_id}` && route.request().method() === 'PATCH') {
+                const payload = route.request().postDataJSON()
+                writes.push(payload)
+                node.summary = payload.reason
+                node.note = payload.note
+                current.data.thesis_block.invalidation_rule = payload.invalidation_rule
+                current.data.thesis_block.planned_exit_rule = payload.planned_exit_rule
+                await fulfillJson(route, current)
+                return true
+            }
+            return false
+        })
+        await page.goto(`/positions/${existingPosition.public_id}`)
+        await page.getByRole('button', { name: '补充交易理由', exact: true }).click()
+        const dialog = page.getByRole('dialog', { name: '补充交易理由' })
+        await expect(dialog).toBeVisible()
+        await expect.poll(async () => {
+            const box = await dialog.boundingBox()
+            const viewport = page.viewportSize()!
+            return Boolean(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height)
+        }).toBe(true)
+        await expect(dialog.getByLabel('交易假设', { exact: true })).toBeHidden()
+        await dialog.getByLabel('为什么做这笔操作？').fill('记录当时的判断')
+        await dialog.getByLabel('什么情况说明判断错了？').fill('原有假设不再成立')
+        await dialog.getByLabel('接下来准备怎么做？').fill('下周复盘后决定')
+        // Existing optional values stay untouched even when the section is never opened.
+        await expectNoHorizontalOverflow(page)
+        const colors = await dialog.evaluate(el => {
+            const style = getComputedStyle(el)
+            return { background: style.backgroundColor, color: style.color }
+        })
+        expect(colors.background).not.toBe('rgba(0, 0, 0, 0)')
+        expect(colors.background).not.toBe(colors.color)
+        await page.screenshot({ path: testInfo.outputPath('review-three-questions.png') })
+        await dialog.getByRole('button', { name: '保存理由', exact: true }).click()
+        await expect(dialog).toBeHidden()
+        expect(writes).toHaveLength(1)
+        expect(writes[0]).toMatchObject({
+            reason: '记录当时的判断', invalidation_rule: '原有假设不再成立', planned_exit_rule: '下周复盘后决定',
+            thesis: lifecycleResponse.data.thesis_block.thesis, sizing_rationale: lifecycleResponse.data.thesis_block.sizing_rationale,
+            emotion: '冷静', note: '原有备注',
+        })
+        if (confidence === undefined) expect(writes[0]).not.toHaveProperty('confidence')
+        else expect(writes[0].confidence).toBe(confidence)
+        for (const field of ['quantity', 'price', 'fee_amount']) expect(writes[0]).not.toHaveProperty(field)
+        await page.reload()
+        await page.getByRole('button', { name: '补充交易理由', exact: true }).click()
+        await expect(dialog.getByLabel('为什么做这笔操作？')).toHaveValue('记录当时的判断')
+        await dialog.getByText('更多细节（可选）', { exact: true }).click()
+        await expect(dialog.getByLabel('补充备注', { exact: true })).toHaveValue('原有备注')
+        await expect(dialog.getByLabel('信心度', { exact: true })).toHaveValue(confidence === undefined ? '' : '4')
+        await page.keyboard.press('Escape')
+        await expect(dialog).toBeHidden()
+        expect(unexpected).toEqual([])
+    })
+}

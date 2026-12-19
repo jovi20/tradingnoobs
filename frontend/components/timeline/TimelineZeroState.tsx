@@ -6,6 +6,7 @@ import {
 
 import { Surface } from '@/components/ui/Surface'
 import { StatusPill } from '@/components/ui/StatusPill'
+import { TimelineResearchCard } from '@/components/research/TimelineResearchCard'
 
 const startSteps = [
     { href: '/settings', icon: Wallet, title: '添加账户', detail: '先建立一个交易账户作为资金与仓位的归属。' },
@@ -30,6 +31,8 @@ export function TimelineZeroState() {
                     录入交易后，时间线会把开仓、加减仓、平仓与复盘串成一条连续的决策记录。
                 </p>
             </header>
+
+            <TimelineResearchCard />
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
                 {/* Left — getting started */}

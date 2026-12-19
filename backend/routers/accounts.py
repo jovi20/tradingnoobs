@@ -43,6 +43,7 @@ from services.financial_command_service import (
     begin_financial_command,
     complete_financial_command,
     financial_request_id,
+    get_owned_account,
     lock_owned_account,
     permanently_forbid_account_hard_delete,
 )
@@ -93,7 +94,7 @@ def _journal_account_response(
 
 
 @router.get("", response_model=List[TradingAccountResponse])
-async def list_accounts(
+def list_accounts(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -105,7 +106,7 @@ async def list_accounts(
 
 
 @router.post("", response_model=TradingAccountResponse, status_code=status.HTTP_201_CREATED)
-async def create_account(
+def create_account(
     account_data: TradingAccountCreate,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: User = Depends(get_current_user),
@@ -169,13 +170,13 @@ async def create_account(
 
 
 @router.get("/{account_id}", response_model=TradingAccountResponse)
-async def get_account(
+def get_account(
     account_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Get a specific journal account."""
-    account = lock_owned_account(
+    account = get_owned_account(
         db,
         user_id=current_user.id,
         account_public_id=account_id,
@@ -186,7 +187,7 @@ async def get_account(
 
 
 @router.patch("/{account_id}", response_model=TradingAccountResponse)
-async def update_account(
+def update_account(
     account_id: str,
     account_data: TradingAccountUpdate,
     current_user: User = Depends(get_current_user),
@@ -229,11 +230,11 @@ async def update_account(
 
     db.commit()
     db.refresh(account)
-    return await get_account(account.public_id, current_user, db)
+    return _journal_account_response(db, account)
 
 
 @router.delete("/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_account(
+def delete_account(
     account_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -264,7 +265,7 @@ async def delete_account(
     response_model=TradingAccountResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def reverse_opening_balance(
+def reverse_opening_balance(
     account_id: str,
     payload: FinancialFactReverseCreate,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),

@@ -19,6 +19,7 @@ import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/Dialog'
 import type { Tone } from '@/components/ui/tone'
+import { ResearchSectionTabs } from '@/components/research/ResearchSectionTabs'
 
 const statusConfig: Record<Strategy['status'], { label: string; tone: Tone; icon: typeof CheckCircle }> = {
     ACTIVE: { label: '使用中', tone: 'positive', icon: CheckCircle },
@@ -181,41 +182,52 @@ export default function StrategiesPage() {
     }
 
     if (isLoading) {
-        return <LoadingState label="正在加载策略…" />
+        return (
+            <PageFrame>
+                <div className="space-y-6">
+                    <ResearchSectionTabs active="strategies" />
+                    <LoadingState label="正在加载策略…" />
+                </div>
+            </PageFrame>
+        )
     }
 
     return (
         <PageFrame>
-            <div className="flex items-center justify-between">
-                <div>
-                    <p className="text-[11px] font-semibold text-ink-faint">策略管理</p>
-                    <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">交易策略</h1>
-                </div>
-                <Button onClick={openCreateModal}>
-                    <Plus className="h-4 w-4" />
-                    新增策略
-                </Button>
-            </div>
+            <div className="space-y-6">
+                <ResearchSectionTabs active="strategies" />
 
-            {strategies.length === 0 ? (
-                <EmptyStatePanel
-                    icon={<Layers className="h-10 w-10" />}
-                    title="暂无交易策略"
-                    detail="策略定义你的规则与检查清单，让复盘有明确的纪律锚点。"
-                    action={<Button onClick={openCreateModal}><Plus className="h-4 w-4" />创建第一个策略</Button>}
-                />
-            ) : (
-                <div className="grid gap-4 md:grid-cols-2">
-                    {strategies.map((strategy) => (
-                        <StrategyCard
-                            key={strategy.id}
-                            strategy={strategy}
-                            onEdit={() => openEditModal(strategy)}
-                            onDelete={() => handleDelete(strategy)}
-                        />
-                    ))}
+                <div className="flex items-center justify-between">
+                    <div>
+                        <p className="text-[11px] font-semibold text-ink-faint">策略管理</p>
+                        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">交易策略</h1>
+                    </div>
+                    <Button onClick={openCreateModal}>
+                        <Plus className="h-4 w-4" />
+                        新增策略
+                    </Button>
                 </div>
-            )}
+
+                {strategies.length === 0 ? (
+                    <EmptyStatePanel
+                        icon={<Layers className="h-10 w-10" />}
+                        title="暂无交易策略"
+                        detail="策略定义你的规则与检查清单，让复盘有明确的纪律锚点。"
+                        action={<Button onClick={openCreateModal}><Plus className="h-4 w-4" />创建第一个策略</Button>}
+                    />
+                ) : (
+                    <div className="grid gap-4 md:grid-cols-2">
+                        {strategies.map((strategy) => (
+                            <StrategyCard
+                                key={strategy.id}
+                                strategy={strategy}
+                                onEdit={() => openEditModal(strategy)}
+                                onDelete={() => handleDelete(strategy)}
+                            />
+                        ))}
+                    </div>
+                )}
+            </div>
 
             <Dialog open={showModal} onOpenChange={setShowModal}>
                 <DialogContent size="lg" className="max-h-[90vh] overflow-y-auto">

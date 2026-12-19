@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import {
-    Briefcase, Calendar, Clock3, FileText, Gauge, LayoutDashboard, Layers, ListChecks, Settings, Search,
+    BookOpen, Wallet, Briefcase, Calendar, Clock3, FileText, Gauge, LayoutDashboard, Layers, ListChecks, Settings, Search,
 } from 'lucide-react'
 
 import { cn } from '@/lib/cn'
@@ -11,6 +11,8 @@ import { isNavigationItemActive, type NavigationItem } from '@/lib/navigation'
 
 const iconMap = {
     timeline: Clock3,
+    research: BookOpen,
+    assets: Wallet,
     dashboard: LayoutDashboard,
     positions: Briefcase,
     strategies: Layers,

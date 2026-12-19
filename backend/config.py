@@ -63,6 +63,18 @@ class BrokerProviderSettings(_OptionalCapabilitySettings):
     binance_api_secret: Optional[str] = None
 
 
+class FinhubFeedSettings(_OptionalCapabilitySettings):
+    """Read-only Finhub research feed settings loaded strictly from managed env."""
+
+    finhub_feed_base_url: Optional[str] = None
+    finhub_feed_local_dir: Optional[str] = None
+    finhub_archive_base_url: str = "https://finhub.101465.xyz"
+    finhub_access_client_id: Optional[str] = None
+    finhub_access_client_secret: Optional[str] = None
+    finhub_feed_cache_ttl_seconds: int = 120
+    finhub_feed_timeout_seconds: float = 8.0
+
+
 @lru_cache()
 def get_settings() -> Settings:
     return Settings()
@@ -81,6 +93,11 @@ def get_market_provider_settings() -> MarketProviderSettings:
 @lru_cache()
 def get_broker_provider_settings() -> BrokerProviderSettings:
     return BrokerProviderSettings()
+
+
+@lru_cache()
+def get_finhub_feed_settings() -> FinhubFeedSettings:
+    return FinhubFeedSettings()
 
 
 def validate_release_settings(settings: Settings) -> None:

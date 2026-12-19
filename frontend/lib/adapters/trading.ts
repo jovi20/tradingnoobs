@@ -241,18 +241,32 @@ export function normalizeReleasePositionIdentityInput(
     }
 }
 
+export function tradeFeeFields(raw: string, currency: string) {
+    const amount = raw.trim()
+    if (!amount) return {}
+    // Preserve Numeric(20, 8) as a decimal through JSON and Pydantic.
+    if (!/^(?:\d{1,12}(?:\.\d{0,8})?|\.\d{1,8})$/.test(amount)) {
+        throw new Error('手续费须为非负金额，整数最多 12 位，小数最多 8 位。')
+    }
+    if (currency !== 'USD') throw new Error('目前仅支持 USD 手续费。')
+    return { fee_amount: amount, fee_currency: currency } as const
+}
+
 export function buildTruthTradeEventFromBatchForm(
     batch: BatchCreate,
-    position: Pick<Position, 'total_quantity' | 'asset_metadata'>
+    position: Pick<Position, 'total_quantity' | 'asset_metadata'>,
+    fee = '',
 ): TradingPositionTradeEventCreate {
     const quantity = Number(batch.quantity)
     const openQuantity = Number(position.total_quantity || 0)
     const isFullExit = batch.type === 'EXIT' && Math.abs(quantity - openQuantity) < 0.00000001
+    const currency = position.asset_metadata?.currency || 'USD'
     const event: TradingPositionTradeEventCreate = {
         event_type: batch.type === 'ENTRY' ? 'ADD' : (isFullExit ? 'CLOSE' : 'REDUCE'),
         quantity,
         price: Number(batch.price),
-        currency: position.asset_metadata?.currency || 'USD',
+        currency,
+        ...tradeFeeFields(fee, currency),
         occurred_at: batch.time,
     }
 

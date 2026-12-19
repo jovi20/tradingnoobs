@@ -84,7 +84,7 @@ def _profile_safe_response(settings: dict) -> UserSettingsResponse:
     response_model=UserSettingsResponse,
     response_model_exclude_unset=True,
 )
-async def get_settings(
+def get_settings(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -105,7 +105,7 @@ async def get_settings(
     response_model=UserSettingsResponse,
     response_model_exclude_unset=True,
 )
-async def update_settings(
+def update_settings(
     settings_data: UserSettingsUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)

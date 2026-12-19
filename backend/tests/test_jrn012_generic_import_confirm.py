@@ -181,6 +181,64 @@ class JRN012GenericImportConfirmTests(unittest.TestCase):
             },
         )
 
+    def test_manual_and_imported_fees_match_on_close_replay_and_reversal(self):
+        manual = TradingAccount(user=self.user, name="Manual", broker="IBKR", currency="USD")
+        self.db.add(manual)
+        self.db.commit()
+        entry = "2026-07-25T10:00:00Z"
+        exit_time = "2026-07-25T12:00:00Z"
+        preview = self.upload(
+            HEADER
+            + row(timestamp=entry, price="100", quantity="10", commission="1")
+            + row(action="CLOSE", timestamp=exit_time, price="102", quantity="10", commission="1")
+        )
+        for _ in range(2):
+            confirmed = self.confirm(preview)
+            self.assertEqual(confirmed.status_code, 200, confirmed.text)
+
+        opened = self.client.post(
+            "/api/positions", headers={"Idempotency-Key": "manual-buy"},
+            json={
+                "account_id": manual.id, "symbol": "AAPL", "exchange_code": "NASDAQ",
+                "asset_type": "STOCK", "direction": "LONG", "quantity": "10",
+                "entry_price": "100", "entry_time": entry, "fee_amount": "1", "fee_currency": "USD",
+                "asset_metadata": {"core_type": "STOCK", "market": "US", "currency": "USD", "instrument": "SPOT"},
+            },
+        )
+        self.assertEqual(opened.status_code, 201, opened.text)
+        public_id = opened.json()["truth_position_public_id"]
+        for _ in range(2):
+            closed = self.client.post(
+                f"/api/trading-positions/{public_id}/events", headers={"Idempotency-Key": "manual-sell"},
+                json={
+                    "event_type": "CLOSE", "quantity": "10", "price": "102", "currency": "USD",
+                    "occurred_at": exit_time, "fee_amount": "1", "fee_currency": "USD",
+                },
+            )
+            self.assertEqual(closed.status_code, 201, closed.text)
+
+        for account in (manual, self.account):
+            position = self.db.query(TradingPosition).filter_by(account_id=account.id).one()
+            events = self.db.query(PositionEvent).filter_by(position_id=position.id)
+            ledger = self.db.query(AccountLedgerEntry).filter_by(account_id=account.id)
+            self.assertEqual(events.count(), 2)
+            self.assertEqual(position.realized_pnl_gross, 20)
+            self.assertEqual(position.total_fees, 2)
+            self.assertEqual(position.realized_pnl_net, 18)
+            self.assertEqual(sum(item.amount for item in ledger), 18)
+            sell = events.order_by(PositionEvent.sequence_no.desc()).first()
+            reversal = self.client.post(
+                f"/api/trading-positions/{position.public_id}/events/{sell.public_id}/reverse",
+                headers={"Idempotency-Key": f"reverse-{account.id}"},
+                json={"reason": "Correct sell", "occurred_at": "2026-07-25T13:00:00Z"},
+            )
+            self.assertEqual(reversal.status_code, 201, reversal.text)
+            self.db.refresh(position)
+            self.assertEqual(events.count(), 3)
+            self.assertEqual(position.total_fees, 1)
+            self.assertEqual(position.realized_pnl_net, 0)
+            self.assertEqual(sum(item.amount for item in ledger), -1)
+
     def test_confirm_replays_multiple_lifecycles_and_persists_response(self):
         preview = self.upload(
             HEADER

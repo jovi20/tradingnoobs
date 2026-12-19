@@ -1,0 +1,12 @@
+[Unit]
+Description=Journal backup status or manual backup
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/tradingnoobs/deployment/personal/control.py
+StandardInput=socket
+StandardOutput=socket
+RuntimeMaxSec=60
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

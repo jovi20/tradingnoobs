@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-    Search, Clock3, LayoutDashboard, Briefcase, Layers, Calendar,
-    FileText, Settings, Plus, Sparkles, ShieldCheck, Gauge, CornerDownLeft,
+    Search, Wallet, Clock3, LayoutDashboard, Briefcase, Layers, Calendar,
+    FileText, Settings, Plus, Sparkles, ShieldCheck, Gauge, CornerDownLeft, BookOpen,
 } from 'lucide-react'
 
 import { cn } from '@/lib/cn'
@@ -29,6 +29,8 @@ interface Command {
 
 const COMMANDS: Command[] = [
     { id: 'nav-timeline', label: '时间线', icon: Clock3, href: '/timeline', keywords: 'timeline home shijianxian', group: '导航' },
+    { id: 'nav-research', label: '研究归档', hint: 'Finhub 晨报与盘前判断', icon: BookOpen, href: '/research', keywords: 'research finhub brief morning preopen yanjiu chenbao', group: '导航' },
+    { id: 'nav-assets', label: '账户资产', icon: Wallet, href: '/assets', keywords: 'assets zichan', group: '导航' },
     { id: 'nav-dashboard', label: '看板', icon: LayoutDashboard, href: '/dashboard', keywords: 'dashboard kanban', group: '导航' },
     { id: 'nav-positions', label: '交易', icon: Briefcase, href: '/positions', keywords: 'positions trades jiaoyi', group: '导航' },
     { id: 'nav-strategies', label: '策略', icon: Layers, href: '/strategies', keywords: 'strategies celue', group: '导航' },

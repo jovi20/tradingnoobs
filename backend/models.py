@@ -9,6 +9,8 @@ from sqlalchemy import (
 from sqlalchemy import event, inspect
 from sqlalchemy.orm import Session, relationship
 from sqlalchemy.sql import func
+from sqlalchemy.types import TypeDecorator
+from decimal import Decimal
 from database import Base
 import enum
 import uuid
@@ -809,6 +811,130 @@ class TradingAccount(Base):
         back_populates="account",
     )
     import_sessions = relationship("ImportSession", back_populates="account")
+
+
+class ValuationAmount(TypeDecorator):
+    """Exact decimals on PostgreSQL and SQLite (which otherwise stores NUMERIC as float)."""
+    impl = Numeric(20, 8)
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect):
+        return dialect.type_descriptor(String(32) if dialect.name == "sqlite" else Numeric(20, 8))
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        return format(Decimal(value), ".8f") if dialect.name == "sqlite" else value
+
+    def process_result_value(self, value, dialect):
+        return Decimal(value) if value is not None else None
+
+
+class AccountValuationSnapshot(Base):
+    """Append-only manual observations; never financial postings or market marks."""
+    __tablename__ = "account_valuation_snapshots"
+    __table_args__ = (
+        UniqueConstraint("id", "account_id", "user_id", name="uq_valuation_owner_graph"),
+        UniqueConstraint("revision_of_id", name="uq_valuation_revision"),
+        ForeignKeyConstraint(["account_id", "user_id"], ["trading_accounts.id", "trading_accounts.user_id"], name="fk_valuation_account_owner"),
+        ForeignKeyConstraint(["revision_of_id", "account_id", "user_id"], ["account_valuation_snapshots.id", "account_valuation_snapshots.account_id", "account_valuation_snapshots.user_id"], name="fk_valuation_revision_owner"),
+        CheckConstraint("currency IN ('USD', 'HKD', 'USDT')", name="ck_valuation_currency"),
+        CheckConstraint("source = 'MANUAL'", name="ck_valuation_source"),
+        CheckConstraint("CAST(amount AS NUMERIC) BETWEEN -999999999999.99999999 AND 999999999999.99999999", name="ck_valuation_amount"),
+        CheckConstraint("revision_of_id IS NULL OR length(trim(revision_reason)) > 0", name="ck_valuation_revision_reason"),
+        Index("ix_valuation_account_time", "account_id", "as_of", "id"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    account_id = Column(Integer, nullable=False)
+    amount = Column(ValuationAmount(), nullable=False)
+    currency = Column(String(8), nullable=False)
+    as_of = Column(DateTime(timezone=True), nullable=False)
+    source = Column(String(20), nullable=False, default="MANUAL")
+    note = Column(Text, nullable=False, default="")
+    revision_of_id = Column(Integer, nullable=True)
+    revision_reason = Column(Text, nullable=False, default="")
+    request_id = Column(String(100), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+@event.listens_for(Session, "before_flush")
+def _protect_valuation_history(session, flush_context, instances):
+    for row in session.dirty.union(session.deleted):
+        if isinstance(row, AccountValuationSnapshot) and (row in session.deleted or session.is_modified(row, include_collections=False)):
+            raise ValueError("Account valuation snapshots are append-only; append a revision")
+
+
+class PositionResearchLink(Base):
+    """Owner-scoped link between a truth position/event and a frozen Finhub research excerpt."""
+    __tablename__ = "position_research_links"
+    __table_args__ = (
+        CheckConstraint("source_system = 'FINHUB'", name="ck_research_link_source_system"),
+        CheckConstraint(
+            "timing_status IN ('AVAILABLE_BEFORE_TRADE', 'RETROACTIVE', 'UNKNOWN_TIMING')",
+            name="ck_research_link_timing_status",
+        ),
+        Index("ix_research_links_user_position", "user_id", "trading_position_id", "created_at"),
+        Index("ix_research_links_user_brief", "user_id", "brief_id", "created_at"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    trading_position_id = Column(Integer, ForeignKey("trading_positions.id"), nullable=False, index=True)
+    position_event_id = Column(Integer, ForeignKey("position_events.id"), nullable=True, index=True)
+    source_system = Column(String(20), nullable=False, default="FINHUB")
+    brief_id = Column(String(80), nullable=False)
+    brief_date = Column(String(10), nullable=False)
+    coverage_date = Column(String(10), nullable=True)
+    source_revision = Column(String(64), nullable=True)
+    brief_title = Column(String(300), nullable=False)
+    archive_url = Column(String(500), nullable=False)
+    published_at = Column(DateTime(timezone=True), nullable=True)
+    excerpt = Column(Text, nullable=False)
+    locator = Column(String(160), nullable=False, default="")
+    personal_plan = Column(Text, nullable=False, default="")
+    timing_status = Column(String(32), nullable=False, default="UNKNOWN_TIMING")
+    is_plan_retroactive = Column(Boolean, nullable=False, default=False)
+    target_trade_time = Column(DateTime(timezone=True), nullable=False)
+    linked_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class ResearchExecutionCheck(Base):
+    """Owner-scoped post-market execution check for a Finhub judgment or discipline (traded or zero-trade)."""
+    __tablename__ = "research_execution_checks"
+    __table_args__ = (
+        CheckConstraint("source_system = 'FINHUB'", name="ck_exec_check_source_system"),
+        CheckConstraint("plan_timing IN ('PRE_TRADE', 'POST_HOC')", name="ck_exec_check_plan_timing"),
+        CheckConstraint(
+            "execution_status IN ('FOLLOWED', 'NO_ACTION_PLANNED', 'DEVIATED', 'ADJUSTED_WITH_REASON', 'MISSED_EXECUTION', 'INSUFFICIENT_EVIDENCE')",
+            name="ck_exec_check_execution_status",
+        ),
+        Index("ix_exec_checks_user_brief", "user_id", "brief_id", "checked_at"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    source_system = Column(String(20), nullable=False, default="FINHUB")
+    brief_id = Column(String(80), nullable=False, index=True)
+    brief_date = Column(String(10), nullable=False)
+    coverage_date = Column(String(10), nullable=True)
+    source_revision = Column(String(64), nullable=True)
+    subject_label = Column(String(80), nullable=False, default="")
+    excerpt = Column(Text, nullable=False)
+    personal_plan = Column(Text, nullable=False, default="")
+    plan_timing = Column(String(32), nullable=False, default="POST_HOC")
+    execution_status = Column(String(32), nullable=False)
+    reflection_note = Column(Text, nullable=False, default="")
+    next_improvement = Column(Text, nullable=False, default="")
+    linked_position_public_ids = Column(JSON, nullable=False, default=list)
+    checked_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
 
 class ImportSession(Base):

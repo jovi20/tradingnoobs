@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/strategies", tags=["Strategies"])
 
 
 @router.get("", response_model=List[StrategyResponse])
-async def get_strategies(
+def get_strategies(
     status: Optional[StrategyStatus] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -29,7 +29,7 @@ async def get_strategies(
 
 
 @router.post("", response_model=StrategyResponse, status_code=status.HTTP_201_CREATED)
-async def create_strategy(
+def create_strategy(
     strategy_data: StrategyCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -52,7 +52,7 @@ async def create_strategy(
 
 
 @router.get("/{strategy_id}", response_model=StrategyResponse)
-async def get_strategy(
+def get_strategy(
     strategy_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -70,7 +70,7 @@ async def get_strategy(
 
 
 @router.patch("/{strategy_id}", response_model=StrategyResponse)
-async def update_strategy(
+def update_strategy(
     strategy_id: int,
     strategy_data: StrategyUpdate,
     current_user: User = Depends(get_current_user),
@@ -95,7 +95,7 @@ async def update_strategy(
 
 
 @router.delete("/{strategy_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_strategy(
+def delete_strategy(
     strategy_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)

@@ -13,6 +13,7 @@ from fastapi import (
     HTTPException,
     UploadFile,
 )
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -70,7 +71,7 @@ def _ibkr_import_error(exc: IbkrFlexImportError) -> HTTPException:
     "/confirm",
     response_model=ImportConfirmResponse,
 )
-async def confirm_generic_import(
+def confirm_generic_import(
     payload: ImportConfirmRequest,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: User = Depends(get_current_user),
@@ -120,22 +121,26 @@ async def upload_generic_import(
     staged = None
     try:
         staged = await stage_import_upload(file)
-        account = lock_owned_account(
-            db,
-            user_id=current_user.id,
-            account_public_id=account_id,
-        )
-        if account is None:
-            db.rollback()
-            raise HTTPException(status_code=404, detail="Account not found")
-        result = upload_preview(
-            db,
-            user_id=current_user.id,
-            timezone_name=current_user.timezone,
-            account=account,
-            staged=staged,
-            idempotency_key=idempotency_key,
-        )
+
+        def _lock_and_preview():
+            account = lock_owned_account(
+                db,
+                user_id=current_user.id,
+                account_public_id=account_id,
+            )
+            if account is None:
+                db.rollback()
+                raise HTTPException(status_code=404, detail="Account not found")
+            return upload_preview(
+                db,
+                user_id=current_user.id,
+                timezone_name=current_user.timezone,
+                account=account,
+                staged=staged,
+                idempotency_key=idempotency_key,
+            )
+
+        result = await run_in_threadpool(_lock_and_preview)
         return JSONResponse(status_code=result.http_status, content=result.body)
     except GenericImportError as exc:
         db.rollback()
@@ -202,7 +207,7 @@ async def upload_ibkr_flex_import(
     response_model=ImportSessionResponse,
     response_model_exclude_unset=True,
 )
-async def get_generic_import_session(
+def get_generic_import_session(
     session_public_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -234,7 +239,7 @@ async def get_generic_import_session(
 
 
 @router.get("/template")
-async def download_generic_import_template():
+def download_generic_import_template():
     buffer = io.StringIO(newline="")
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(

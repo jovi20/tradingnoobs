@@ -118,13 +118,13 @@ def login(
 
 
 @router.get("/me", response_model=UserResponse)
-async def get_me(current_user: User = Depends(get_current_user)):
+def get_me(current_user: User = Depends(get_current_user)):
     """Get current user info"""
     return current_user
 
 
 @router.patch("/me", response_model=UserResponse)
-async def update_me(
+def update_me(
     profile_data: UserProfileUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -148,7 +148,7 @@ async def update_me(
 
 
 @router.post("/change-password", response_model=PasswordChangeResponse)
-async def change_password(
+def change_password(
     password_data: PasswordChangeRequest,
     token: str = Depends(oauth2_scheme),
     current_user: User = Depends(get_current_user),

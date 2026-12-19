@@ -505,7 +505,7 @@ def calculate_drift(
 
 
 @router.get("", response_model=List[PositionListResponse])
-async def list_positions(
+def list_positions(
     status: Optional[PositionStatusEnum] = None,
     symbol: Optional[str] = None,
     account_id: Optional[int] = None,
@@ -596,7 +596,7 @@ async def list_positions(
 
 
 @router.get("/{position_id}", response_model=PositionResponse)
-async def get_position(
+def get_position(
     position_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -641,7 +641,7 @@ async def get_position(
 
 
 @router.get("/{position_id}/truth-lifecycle")
-async def get_position_truth_lifecycle(
+def get_position_truth_lifecycle(
     position_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -703,7 +703,7 @@ async def get_position_truth_lifecycle(
         }
     },
 )
-async def create_position(
+def create_position(
     position_data: PositionCreate,
     idempotency_key: str = Header(
         ...,
@@ -940,7 +940,7 @@ async def create_position(
 
 
 @router.patch("/{position_id}", response_model=PositionResponse)
-async def update_position(
+def update_position(
     position_id: str,
     position_data: PositionUpdate,
     current_user: User = Depends(get_current_user),
@@ -974,7 +974,7 @@ async def update_position(
 
 
 @router.delete("/{position_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_position(
+def delete_position(
     position_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -997,7 +997,7 @@ async def delete_position(
 # ============== Batch Endpoints ==============
 
 @router.get("/{position_id}/batches", response_model=List[TradeBatchResponse])
-async def list_batches(
+def list_batches(
     position_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -1012,7 +1012,7 @@ async def list_batches(
 
 
 @router.post("/{position_id}/batches", response_model=TradeBatchResponse, status_code=status.HTTP_201_CREATED)
-async def add_batch(
+def add_batch(
     position_id: str,
     batch_data: TradeBatchCreate,
     current_user: User = Depends(get_current_user),
@@ -1034,7 +1034,7 @@ async def add_batch(
 
 
 @router.delete("/batches/{batch_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_batch(
+def delete_batch(
     batch_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -1055,7 +1055,7 @@ async def delete_batch(
 
 
 @router.patch("/batches/{batch_id}", response_model=TradeBatchResponse)
-async def update_batch(
+def update_batch(
     batch_id: str,
     batch_data: TradeBatchUpdate,
     current_user: User = Depends(get_current_user),
@@ -1079,7 +1079,7 @@ async def update_batch(
 # ============== Helper Endpoints ==============
 
 @router.get("/check/open", response_model=Optional[PositionListResponse])
-async def check_open_position(
+def check_open_position(
     symbol: str = Query(
         ...,
         json_schema_extra={
@@ -1176,7 +1176,7 @@ async def check_open_position(
 # ============== Export Endpoints ==============
 
 @router.get("/export/csv")
-async def export_positions_csv(
+def export_positions_csv(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):

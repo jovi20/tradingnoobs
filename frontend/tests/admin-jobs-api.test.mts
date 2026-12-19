@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { adminAPI } from '../lib/api.ts'
+import { API_BASE, adminAPI } from '../lib/api.ts'
 
 test('admin job API client lists and reads jobs through admin endpoints', async () => {
   const calls: Array<{ input: string | URL | Request; init?: RequestInit }> = []
@@ -49,9 +49,9 @@ test('admin job API client lists and reads jobs through admin endpoints', async 
     assert.equal(listed.limit, 20)
     assert.equal(detail.public_id, 'job-1')
     assert.equal(calls.length, 2)
-    assert.equal(String(calls[0].input), 'http://localhost:8000/api/admin/jobs?status=FAILED&queue_name=derived&limit=20')
+    assert.equal(String(calls[0].input), `${API_BASE}/api/admin/jobs?status=FAILED&queue_name=derived&limit=20`)
     assert.equal((calls[0].init?.headers as Record<string, string>).Authorization, 'Bearer token-1')
-    assert.equal(String(calls[1].input), 'http://localhost:8000/api/admin/jobs/job-1')
+    assert.equal(String(calls[1].input), `${API_BASE}/api/admin/jobs/job-1`)
   } finally {
     globalThis.fetch = originalFetch
   }
@@ -94,11 +94,11 @@ test('admin job API client posts requeue and cancel actions', async () => {
     await adminAPI.cancelJob('token-1', 'job-1')
     await adminAPI.forceCancelJob('token-1', 'job-1')
 
-    assert.equal(String(calls[0].input), 'http://localhost:8000/api/admin/jobs/job-1/requeue')
+    assert.equal(String(calls[0].input), `${API_BASE}/api/admin/jobs/job-1/requeue`)
     assert.equal(calls[0].init?.method, 'POST')
-    assert.equal(String(calls[1].input), 'http://localhost:8000/api/admin/jobs/job-1/cancel')
+    assert.equal(String(calls[1].input), `${API_BASE}/api/admin/jobs/job-1/cancel`)
     assert.equal(calls[1].init?.method, 'POST')
-    assert.equal(String(calls[2].input), 'http://localhost:8000/api/admin/jobs/job-1/force-cancel')
+    assert.equal(String(calls[2].input), `${API_BASE}/api/admin/jobs/job-1/force-cancel`)
     assert.equal(calls[2].init?.method, 'POST')
   } finally {
     globalThis.fetch = originalFetch

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import {
   buildTruthTradeEventFromBatchForm,
+  tradeFeeFields,
   getLegacyBatchMutationState,
   getLegacyPositionDeleteState,
   getLegacyReviewDisplayState,
@@ -112,6 +113,17 @@ test('release identity rejects non-ASCII in all six raw tokens before ASCII trim
     }),
     { ok: false, field: 'quote_currency', reason: 'NON_ASCII' },
   )
+})
+
+test('manual fees preserve decimal precision and reject unsupported or malformed amounts', () => {
+  assert.deepEqual(tradeFeeFields('  ', 'USD'), {})
+  for (const amount of ['0', '.5', '0.00000001', '999999999999.12345678']) {
+    assert.deepEqual(tradeFeeFields(' ' + amount + ' ', 'USD'), { fee_amount: amount, fee_currency: 'USD' })
+  }
+  for (const invalid of ['.', '-1', '1.1.2', '1e3', 'NaN', 'Infinity', '0.000000001', '1000000000000']) {
+    assert.throws(() => tradeFeeFields(invalid, 'USD'), /手续费/)
+  }
+  assert.throws(() => tradeFeeFields('1', 'HKD'), /USD/)
 })
 
 test('buildTruthTradeEventFromBatchForm maps entry batches to ADD truth events', () => {

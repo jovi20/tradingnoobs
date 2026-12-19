@@ -14,13 +14,12 @@ interface LifecycleActionPanelProps {
 
 export function LifecycleActionPanel({ actions, isReversing, isVoiding, onEditNarrative, onReverseLatest, onVoid }: LifecycleActionPanelProps) {
     return (
-        <Surface className="border-ai/30 bg-ai/8 p-5">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <Surface className="p-5">
+            <div className="flex flex-col gap-4">
                 <div>
-                    <p className="text-[11px] font-black uppercase tracking-[0.2em] text-ai">审计写入路径</p>
-                    <h2 className="mt-2 text-lg font-black text-ink">更新交易生命周期</h2>
+                    <h2 className="text-lg font-semibold text-ink">回看这笔交易</h2>
                     <p className="mt-2 max-w-3xl text-sm leading-6 text-ink-soft">
-                        交易叙事和最新事件撤销都写入审计记录；持仓事件（PositionEvent）是复盘叙事的权威来源，旧版批次编辑仅用于数据迁移。
+                        补充当时的理由和接下来的计划。成交有误时，可以撤销最新操作或作废整笔记录，原始记录会保留。
                     </p>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">

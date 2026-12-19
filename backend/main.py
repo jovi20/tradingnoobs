@@ -67,6 +67,7 @@ def create_app(release_profile: ReleaseProfile | str | None = None) -> FastAPI:
 
     from routers import (
         accounts,
+        account_valuations,
         admin,
         auth,
         daily,
@@ -75,6 +76,7 @@ def create_app(release_profile: ReleaseProfile | str | None = None) -> FastAPI:
         journal,
         open_registration,
         positions,
+        research,
         settings as settings_router,
         strategies,
         timeline,
@@ -85,6 +87,7 @@ def create_app(release_profile: ReleaseProfile | str | None = None) -> FastAPI:
     for router in (
         auth.router,
         dashboard.router,
+        research.router,
         settings_router.router,
         admin.router,
         open_registration.router,
@@ -101,6 +104,7 @@ def create_app(release_profile: ReleaseProfile | str | None = None) -> FastAPI:
         strategies.router,
         daily.router,
         accounts.router,
+        account_valuations.router,
         import_sessions.router,
         positions.router,
         journal.router,

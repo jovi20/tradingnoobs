@@ -12,6 +12,7 @@ import {
     type PositionViewModel,
     type TradeBatchViewModel,
 } from '@/lib/adapters/trading'
+import { PositionResearchSection } from '@/components/research/PositionResearchSection'
 import { LifecycleActionPanel } from './LifecycleActionPanel'
 import { LifecycleEventRail } from './LifecycleEventRail'
 import { LifecycleEvidencePanel } from './LifecycleEvidencePanel'
@@ -71,6 +72,15 @@ export function LifecycleWorkbench({
                         onVoid={onVoid}
                     />
                     <LifecycleEvidencePanel lifecycle={lifecycle} />
+                    <PositionResearchSection
+                        positionPublicId={lifecycle.truthPositionPublicId}
+                        events={lifecycle.nodes
+                            .filter((node) => node.node_type !== 'REVERSAL')
+                            .map((node) => ({
+                                publicId: node.node_public_id,
+                                label: `${node.title} · ${node.occurred_at.slice(0, 16).replace('T', ' ')}`,
+                            }))}
+                    />
                 </div>
                 <aside className="space-y-6">
                     <LifecycleEventRail lifecycle={lifecycle} />

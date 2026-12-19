@@ -13,6 +13,8 @@ from database import Base, get_db
 from main import create_app
 from models import (
     AccountLedgerEntry,
+    AccountValuationSnapshot,
+    IdempotencyKey,
     AccountLedgerEntryType,
     AssetMaster,
     BatchType,
@@ -23,7 +25,9 @@ from models import (
     PositionDirection,
     PositionEvent,
     PositionEventType,
+    PositionResearchLink,
     PositionStatus,
+    ResearchExecutionCheck,
     Strategy,
     TradeBatch,
     TradeInstrument,
@@ -326,6 +330,33 @@ class JRN004OwnerBoundaryTests(unittest.TestCase):
             currency="USD",
             input_source="MANUAL",
         )
+
+    def test_valuation_owner_swap_and_mixed_account_graph_are_fail_closed(self):
+        data = {"amount": "123", "currency": "HKD", "as_of": "2026-01-01T00:00:00Z", "note": "private NAV"}
+        snapshots = []
+        for user, account in ((self.owner, self.owner_account), (self.foreign, self.foreign_account)):
+            row = AccountValuationSnapshot(user_id=user.id, account_id=account.id, amount=Decimal("123"), currency="HKD", as_of=datetime(2026, 1, 1, tzinfo=timezone.utc), source="MANUAL", note="private NAV", request_id="owner-probe")
+            self.db.add(row); self.db.flush(); snapshots.append(row)
+        # Corrupted child ownership must not make another user's account readable.
+        mixed = AccountValuationSnapshot(user_id=self.owner.id, account_id=self.foreign_account.id, amount=Decimal("456"), currency="USD", as_of=datetime(2026, 1, 2, tzinfo=timezone.utc), source="MANUAL", request_id="mixed-probe")
+        self.db.add(mixed); self.db.commit()
+        before = self.db.query(IdempotencyKey).count()
+        for actor, target, target_account in ((self.owner, snapshots[1], self.foreign_account), (self.foreign, snapshots[0], self.owner_account)):
+            async def override_actor():
+                return actor
+            self.app.dependency_overrides[get_current_user] = override_actor
+            probes = []
+            for identifier in (target.public_id, str(target.id), mixed.public_id):
+                probes.extend((OwnerBoundaryProbe("GET", f"/api/account-valuations/{identifier}"), OwnerBoundaryProbe("POST", f"/api/account-valuations/{identifier}/revisions", data | {"reason": "stolen"})))
+            for identifier in (target_account.public_id, str(target_account.id)):
+                probes.extend((OwnerBoundaryProbe("GET", f"/api/account-valuations/accounts/{identifier}"), OwnerBoundaryProbe("POST", f"/api/account-valuations/accounts/{identifier}", data)))
+            assert_owner_boundary_probes(self, self.client, tuple(probes), forbidden_values=("private NAV", target.public_id))
+            for path in ("/api/account-valuations", "/api/account-valuations/export"):
+                body = self.client.get(path).text
+                self.assertNotIn(target.public_id, body)
+                self.assertNotIn(mixed.public_id, body)
+        self.assertEqual(self.db.query(AccountValuationSnapshot).count(), 3)
+        self.assertEqual(self.db.query(IdempotencyKey).count(), before)
 
     def test_foreign_current_resources_are_hidden_for_public_and_internal_ids(self):
         probes = (
@@ -695,3 +726,96 @@ class JRN004OwnerBoundaryTests(unittest.TestCase):
             confirm.json()["detail"]["code"],
             "IMPORT_SESSION_NOT_FOUND",
         )
+
+    def test_research_links_checks_and_cross_review_enforce_owner_boundaries(self):
+        foreign_link = PositionResearchLink(
+            user_id=self.foreign.id,
+            trading_position_id=self.foreign_truth.id,
+            position_event_id=self.foreign_event.id,
+            source_system="FINHUB",
+            brief_id="2026-12-14-morning",
+            brief_date="2026-12-14",
+            coverage_date="2026-12-11",
+            brief_title="Foreign Secret Brief Title",
+            archive_url="https://finhub.101465.xyz/brief/2026-12-14-morning",
+            excerpt="FOREIGN_EXCERPT_DO_NOT_LEAK",
+            personal_plan="FOREIGN_PLAN_DO_NOT_LEAK",
+            timing_status="UNKNOWN_TIMING",
+            is_plan_retroactive=False,
+            target_trade_time=datetime(2026, 12, 14, 15, 0, tzinfo=timezone.utc),
+        )
+        foreign_check = ResearchExecutionCheck(
+            user_id=self.foreign.id,
+            source_system="FINHUB",
+            brief_id="2026-12-14-morning",
+            brief_date="2026-12-14",
+            coverage_date="2026-12-11",
+            subject_label="MU",
+            excerpt="FOREIGN_CHECK_EXCERPT",
+            personal_plan="FOREIGN_CHECK_PLAN",
+            plan_timing="PRE_TRADE",
+            execution_status="NO_ACTION_PLANNED",
+            reflection_note="FOREIGN_CHECK_NOTE",
+            next_improvement="FOREIGN_CHECK_NEXT",
+            linked_position_public_ids=[self.foreign_truth.public_id],
+        )
+        self.db.add_all([foreign_link, foreign_check])
+        self.db.commit()
+        self.db.refresh(foreign_link)
+        self.db.refresh(foreign_check)
+
+        probes = (
+            OwnerBoundaryProbe("GET", f"/api/research/positions/{self.foreign_truth.public_id}/links"),
+            OwnerBoundaryProbe(
+                "POST",
+                f"/api/research/positions/{self.foreign_truth.public_id}/links",
+                {"brief_id": "2026-12-14-morning", "excerpt": "attempt"},
+            ),
+            OwnerBoundaryProbe(
+                "POST",
+                f"/api/research/positions/{self.owner_truth.public_id}/links",
+                {
+                    "brief_id": "2026-12-14-morning",
+                    "position_event_public_id": self.foreign_event.public_id,
+                    "excerpt": "cross-event",
+                },
+            ),
+            OwnerBoundaryProbe("PATCH", f"/api/research/links/{foreign_link.public_id}", {"personal_plan": "hack"}),
+            OwnerBoundaryProbe("DELETE", f"/api/research/links/{foreign_link.public_id}"),
+            OwnerBoundaryProbe(
+                "POST",
+                "/api/research/checks",
+                {
+                    "brief_id": "2026-12-14-morning",
+                    "excerpt": "cross-pos-check",
+                    "execution_status": "FOLLOWED",
+                    "linked_position_public_ids": [self.foreign_truth.public_id],
+                },
+            ),
+            OwnerBoundaryProbe("PATCH", f"/api/research/checks/{foreign_check.public_id}", {"reflection_note": "hack"}),
+            OwnerBoundaryProbe("DELETE", f"/api/research/checks/{foreign_check.public_id}"),
+            OwnerBoundaryProbe(
+                "POST",
+                "/api/research/cross-review/preview",
+                {"position_public_id": self.foreign_truth.public_id},
+            ),
+            OwnerBoundaryProbe(
+                "POST",
+                "/api/research/cross-review/preview",
+                {"check_public_id": foreign_check.public_id},
+            ),
+        )
+        assert_owner_boundary_probes(
+            self,
+            self.client,
+            probes,
+            forbidden_values=(
+                "FOREIGN_EXCERPT_DO_NOT_LEAK",
+                "FOREIGN_PLAN_DO_NOT_LEAK",
+                "FOREIGN_CHECK_EXCERPT",
+                "FOREIGN_CHECK_NOTE",
+                self.foreign_truth.public_id,
+            ),
+        )
+        self.assertEqual(self.db.query(PositionResearchLink).count(), 1)
+        self.assertEqual(self.db.query(ResearchExecutionCheck).count(), 1)

@@ -1,0 +1,2 @@
+CREATE ROLE journal LOGIN;
+ALTER DATABASE journal OWNER TO journal;

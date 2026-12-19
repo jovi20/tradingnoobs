@@ -168,7 +168,9 @@ class ObservabilityTests(unittest.TestCase):
                     for line in (REPO_ROOT / relative_path).read_text().splitlines()
                     if "uvicorn" in line and "uvicorn[" not in line
                 ]
-                self.assertTrue(uvicorn_lines)
+                if relative_path in ("backend/Dockerfile", "backend/README.md", "start.sh"):
+                    self.assertTrue(uvicorn_lines)
+                # Overview docs may link to the authoritative launch instructions.
                 self.assertTrue(
                     all("--no-access-log" in line for line in uvicorn_lines),
                     uvicorn_lines,

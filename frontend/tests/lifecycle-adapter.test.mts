@@ -439,7 +439,7 @@ test('lifecycle primary actions expose narrative, reversal, and void states', ()
   })
 
   assert.equal(actions.narrative.canRun, true)
-  assert.equal(actions.narrative.label, '编辑交易叙事')
+  assert.equal(actions.narrative.label, '补充交易理由')
   assert.equal(actions.reversal.canRun, true)
   assert.equal(actions.reversal.label, '撤销最新事件')
   assert.equal(actions.void.canRun, true)

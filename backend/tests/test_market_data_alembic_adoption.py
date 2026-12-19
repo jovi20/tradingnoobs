@@ -22,7 +22,7 @@ MARKET_TABLES = (
     "market_data_watermarks",
 )
 PREVIOUS_REVISION = "8b9cad101112"
-HEAD_REVISION = "e1f2a3b4c5d6"
+HEAD_REVISION = "g3b4c5d6e7f8"
 
 
 class MarketDataAlembicAdoptionTests(unittest.TestCase):

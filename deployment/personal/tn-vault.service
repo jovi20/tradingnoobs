@@ -1,0 +1,15 @@
+[Unit]
+Description=Private journal integration key
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+LoadCredentialEncrypted=vault:/etc/credstore.encrypted/tn-vault
+ExecStart=/usr/bin/install -o 10001 -m 0400 ${CREDENTIALS_DIRECTORY}/vault /run/tn-personal/vault
+RuntimeDirectory=tn-personal
+RuntimeDirectoryMode=0711
+RuntimeDirectoryPreserve=yes
+
+[Install]
+WantedBy=multi-user.target

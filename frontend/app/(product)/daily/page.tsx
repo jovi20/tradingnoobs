@@ -108,7 +108,7 @@ export default function DailyPage() {
         }
 
         // 下月填充
-        const remaining = 42 - days.length
+        const remaining = (7 - days.length % 7) % 7
         for (let i = 1; i <= remaining; i++) {
             const date = new Date(year, month + 1, i)
             days.push({
@@ -239,11 +239,11 @@ export default function DailyPage() {
     const calendarDays = generateCalendar()
 
     return (
-        <div className="space-y-6 pb-20 md:pb-6">
+        <div className="space-y-3 md:space-y-4">
             {/* Header */}
-            <div className="flex items-center justify-between flex-wrap gap-4">
-                <h1 className="text-2xl font-bold">日志日历</h1>
-                <div className="flex items-center space-x-4">
+            <div className="flex items-center justify-between gap-1">
+                <h1 className="text-lg font-bold sm:text-2xl">日志日历</h1>
+                <div className="flex items-center sm:gap-2">
 
 
                     {/* 月份导航 */}
@@ -254,7 +254,7 @@ export default function DailyPage() {
                     >
                         <ChevronLeft className="w-5 h-5" />
                     </button>
-                    <span className="text-lg font-semibold min-w-[120px] text-center tn-nums">
+                    <span className="min-w-[88px] text-center text-sm font-semibold tn-nums sm:min-w-[108px] sm:text-base">
                         {year}年{month + 1}月
                     </span>
                     <button
@@ -268,7 +268,7 @@ export default function DailyPage() {
             </div>
 
             {/* 图例 */}
-            <div className="flex flex-wrap gap-4 text-sm">
+            <div className="flex flex-wrap gap-3 text-xs sm:text-sm">
                 <div className="flex items-center gap-2">
                     <div className={`w-4 h-4 rounded border ${trendColor.isGreenUp ? 'bg-profit/15 border-profit/40' : 'bg-loss/15 border-loss/40'}`}></div>
                     <span className="text-ink-soft">盈利日</span>
@@ -283,15 +283,15 @@ export default function DailyPage() {
                 </div>
             </div>
 
-            <div className="grid lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3 lg:gap-6">
                 {/* Calendar */}
-                <div className="lg:col-span-2 rounded-lg border border-line bg-panel p-4 shadow-panel dark:shadow-none">
+                <div className="min-w-0 lg:col-span-2 rounded-lg border border-line bg-panel p-2 md:p-3 shadow-panel dark:shadow-none">
                     {/* Week headers */}
-                    <div className="grid grid-cols-7 mb-2">
+                    <div className="grid grid-cols-7 mb-1">
                         {weekDays.map((day, index) => (
                             <div
                                 key={day}
-                                className={`text-center text-sm font-medium py-2 ${index === 0 || index === 6
+                                className={`text-center text-xs font-medium py-1 md:text-sm ${index === 0 || index === 6
                                     ? 'text-loss'
                                     : 'text-ink-muted'
                                     }`}
@@ -302,7 +302,7 @@ export default function DailyPage() {
                     </div>
 
                     {/* Calendar grid */}
-                    <div className="grid grid-cols-7 gap-1">
+                    <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
                         {calendarDays.map((day, index) => {
                             const hasTrades = day.batches.length > 0
                             const isPositive = day.pnl >= 0
@@ -325,9 +325,9 @@ export default function DailyPage() {
                                     aria-label={`${dateLabel}${tradeLabel}`}
                                     aria-pressed={isSelected}
                                     className={`
-                                        min-h-[60px] md:min-h-[90px] p-1 md:p-2 rounded-md text-sm transition-all relative flex flex-col items-center justify-center gap-1
+                                        min-w-0 h-[clamp(40px,calc(16.66svh_-_54px),56px)] md:h-[clamp(44px,calc(16.66svh_-_48px),76px)] rounded-md text-sm transition-colors relative flex flex-col items-center justify-center
                                         ${!day.isCurrentMonth ? 'text-ink-faint' : ''}
-                                        ${isToday(day.date) ? 'ring-2 ring-ink' : ''}
+                                        ${isToday(day.date) ? 'ring-2 ring-inset ring-ink' : ''}
                                         ${isSelected ? 'bg-ink text-canvas' : 'hover:bg-panel-subtle'}
                                         ${day.isWeekend && !isSelected ? 'bg-panel-subtle' : ''}
                                         ${hasTrades && !isSelected ? (isPositive ? (trendColor.isGreenUp ? 'bg-profit/10' : 'bg-loss/10') : (trendColor.isGreenUp ? 'bg-loss/10' : 'bg-profit/10')) : ''}
@@ -337,7 +337,7 @@ export default function DailyPage() {
 
                                     {/* 盈亏显示 */}
                                     {hasTrades && (
-                                        <span className={`text-[10px] md:text-xs block truncate tn-nums ${isSelected ? 'text-canvas/80' : isPositive ? trendColor.upColor : trendColor.downColor}`}>
+                                        <span className={`text-[10px] md:text-xs block max-w-full truncate tn-nums ${isSelected ? 'text-canvas/80' : isPositive ? trendColor.upColor : trendColor.downColor}`}>
                                             {isPositive ? '+' : ''}{day.pnl.toFixed(0)}
                                         </span>
                                     )}
@@ -348,7 +348,7 @@ export default function DailyPage() {
                 </div>
 
                 {/* Day Detail */}
-                <div className="space-y-4">
+                <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
                     <h2 className="text-lg font-semibold flex items-center space-x-2">
                         <Calendar className="w-5 h-5 text-ai" />
                         <span>
@@ -435,7 +435,7 @@ export default function DailyPage() {
                                             value={newNote}
                                             onChange={(e) => setNewNote(e.target.value.slice(0, 500))}
                                             placeholder="记录今天的想法..."
-                                            className="input resize-none"
+                                            className="input w-full min-w-0 resize-none"
                                             rows={3}
                                         />
                                         <div className="flex items-center justify-between">

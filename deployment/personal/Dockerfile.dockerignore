@@ -1,0 +1,17 @@
+*
+!backend/
+backend/*
+!backend/*.py
+!backend/alembic.ini
+!backend/alembic/
+!backend/services/
+!backend/routers/
+!backend/app_config/
+!backend/requirements.lock.txt
+!deployment/
+!deployment/personal/
+!deployment/personal/serve.py
+**/__pycache__
+**/*.pyc
+**/.env*
+!deployment/personal/personal_admin.py

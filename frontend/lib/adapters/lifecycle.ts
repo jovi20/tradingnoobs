@@ -48,7 +48,7 @@ export interface LifecycleNarrativeDraft {
     eventPublicId: string
     reason: string
     emotion: string
-    confidence: number
+    confidence?: number
     thesis: string
     invalidationRule: string
     plannedExitRule: string
@@ -267,10 +267,10 @@ export function getLifecyclePrimaryActions(input: {
     return {
         narrative: {
             canRun: input.hasEditableNarrativeEvent,
-            label: '编辑交易叙事',
+            label: '补充交易理由',
             reason: input.hasEditableNarrativeEvent
-                ? '将叙事字段写回对应的 PositionEvent。'
-                : '当前生命周期没有可编辑的 PositionEvent 标识。',
+                ? '记录操作原因、失效条件和后续计划。'
+                : '当前交易缺少可编辑的记录，请刷新后重试。',
         },
         reversal: {
             canRun: input.reversal.canReverse,
@@ -425,7 +425,7 @@ export function getLifecycleNarrativeDraft(lifecycle: LifecycleDetailViewModel):
         eventPublicId: targetEventPublicId,
         reason: targetNode?.summary || '',
         emotion: targetNode?.emotion || '',
-        confidence: targetNode?.confidence || 3,
+        confidence: targetNode?.confidence ?? undefined,
         thesis: lifecycle.thesis || '',
         invalidationRule: lifecycle.invalidationRule || '',
         plannedExitRule: lifecycle.plannedExitRule || '',

@@ -3,6 +3,7 @@ import type { TimelineHomeViewModel } from '@/lib/adapters/timeline'
 import type { JournalTimelineView } from '@/lib/read-models'
 import { MetricTile } from '@/components/ui/MetricTile'
 import { PageFrame } from '@/components/ui/PageFrame'
+import { TimelineResearchCard } from '@/components/research/TimelineResearchCard'
 import { ReviewInboxPanel } from './ReviewInboxPanel'
 import { TimelineDecisionRail } from './TimelineDecisionRail'
 import { TimelineFeedPanel } from './TimelineFeedPanel'
@@ -28,6 +29,8 @@ export function TimelineWorkbench({
         <PageFrame>
             <div className="space-y-6">
                 <TimelineWorkbenchHeader pageMeta={timelineHome.pageMeta} onRefresh={onRefresh} />
+
+                <TimelineResearchCard />
 
                 <div className="grid gap-3 md:grid-cols-3">
                     {metrics.map((metric) => (

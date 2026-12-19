@@ -19,13 +19,13 @@ test('position detail saves ordinary narrative edits through truth event API', (
   assert.doesNotMatch(source, /positionsAPI\.update\([^)]*trade_review/s)
 })
 
-test('truth narrative UI explains the canonical review location', () => {
+test('review actions use plain language and explain financial fields stay unchanged', () => {
   const actionPanel = readFrontendFile('components/positions/lifecycle/LifecycleActionPanel.tsx')
   const narrativeModal = readFrontendFile('components/positions/lifecycle/LifecycleModals.tsx')
   const migrationPanel = readFrontendFile('components/positions/lifecycle/LifecycleMigrationPanel.tsx')
 
-  assert.match(actionPanel, /持仓事件（PositionEvent）是复盘叙事的权威来源/)
-  assert.match(narrativeModal, /更新持仓事件的叙事字段/)
+  assert.match(actionPanel, /回看这笔交易/)
+  assert.match(narrativeModal, /不会修改成交价、数量或盈亏/)
   assert.match(migrationPanel, /权威复盘叙事记录在审计事件中/)
 })
 

@@ -11,16 +11,16 @@ export type NavigationSection = 'product' | 'ops' | 'settings'
 export interface NavigationItem {
     href: string
     label: string
-    icon: 'timeline' | 'dashboard' | 'positions' | 'strategies' | 'daily' | 'insights' | 'settings' | 'adminJobs' | 'adminOps'
+    icon: 'timeline' | 'research' | 'assets' | 'dashboard' | 'positions' | 'strategies' | 'daily' | 'insights' | 'settings' | 'adminJobs' | 'adminOps'
     section: NavigationSection
     requiredCapability?: EffectiveCapabilityId
 }
 
 const productItems: NavigationItem[] = [
     { href: '/timeline', label: '时间线', icon: 'timeline', section: 'product' },
-    { href: '/dashboard', label: '看板', icon: 'dashboard', section: 'product' },
+    { href: '/research', label: '研究', icon: 'research', section: 'product' },
+    { href: '/assets', label: '资产', icon: 'assets', section: 'product' },
     { href: '/positions', label: '交易', icon: 'positions', section: 'product' },
-    { href: '/strategies', label: '策略', icon: 'strategies', section: 'product' },
     { href: '/daily', label: '日历', icon: 'daily', section: 'product' },
     { href: '/insights', label: '洞察', icon: 'insights', section: 'product', requiredCapability: 'AI_INSIGHTS' },
 ]
@@ -47,7 +47,20 @@ export function getVisibleNavigationItems(
     return [...visibleProductItems, settingsItem]
 }
 
+export function getMobileBottomNavigationItems(items: NavigationItem[]): NavigationItem[] {
+    // Settings is reachable from the mobile top bar account menu; keep bottom nav focused on product tabs.
+    return items.filter((item) => item.section === 'product')
+}
+
 export function isNavigationItemActive(href: string, pathname: string): boolean {
     if (href === '/timeline') return pathname === href
+    if (href === '/research') {
+        return (
+            pathname === '/research'
+            || pathname.startsWith('/research/')
+            || pathname === '/strategies'
+            || pathname.startsWith('/strategies/')
+        )
+    }
     return pathname === href || pathname.startsWith(`${href}/`)
 }

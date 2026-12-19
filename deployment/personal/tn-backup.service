@@ -1,0 +1,9 @@
+[Unit]
+Description=Encrypt private journal backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/tradingnoobs/deployment/personal/backup.sh
+UMask=0077

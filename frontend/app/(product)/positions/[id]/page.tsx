@@ -51,7 +51,7 @@ const emptyTruthNarrativeForm: LifecycleNarrativeDraft = {
     eventPublicId: '',
     reason: '',
     emotion: '',
-    confidence: 3,
+    confidence: undefined,
     thesis: '',
     invalidationRule: '',
     plannedExitRule: '',
@@ -208,7 +208,7 @@ export default function PositionDetailPage() {
             setTruthLifecycle(adaptLifecycleDetail(updatedLifecycle))
             setEditingTruthNarrative(false)
         } catch (err: any) {
-            alert(err.message || '保存交易叙事失败')
+            alert(err.message || '保存交易理由失败')
         } finally {
             setIsSavingTruthNarrative(false)
         }
@@ -221,7 +221,10 @@ export default function PositionDetailPage() {
             setError(reversalAction.reason)
             return
         }
-        if (!window.confirm(`确定要撤销最新 ${reversalAction.nodeType} truth event 吗？系统会追加 REVERSAL 节点，而不是静默删除历史事件。`)) return
+        const action = reversalAction.nodeType
+            ? { ADD: '加仓', REDUCE: '减仓', CLOSE: '平仓' }[reversalAction.nodeType]
+            : '成交'
+        if (!window.confirm(`确定要撤销最近一次${action}吗？系统会重新计算持仓、手续费和盈亏，并保留原始记录。`)) return
         const reason = window.prompt('请输入撤销原因')
         if (!reason?.trim()) return
         const commandId = crypto.randomUUID()
@@ -235,7 +238,7 @@ export default function PositionDetailPage() {
                 {
                     occurred_at: new Date().toISOString(),
                     reason: reason.trim(),
-                    note: `从持仓详情撤销 ${reversalAction.nodeType} 事件`,
+                    note: `从持仓详情撤销${action}`,
                 },
                 commandId,
                 commandId,
@@ -258,7 +261,7 @@ export default function PositionDetailPage() {
         }
         const reason = window.prompt('请输入整仓作废原因')
         if (!reason?.trim()) return
-        if (!window.confirm('整仓作废会按逆序追加补偿事实，并从统计中移除该 lifecycle。原始事件不会删除。确定继续吗？')) return
+        if (!window.confirm('整仓作废会撤销这笔持仓的全部成交和费用，并从统计中移除这笔交易。原始记录会保留。确定继续吗？')) return
         const commandId = crypto.randomUUID()
         setIsVoidingTruthPosition(true)
         try {
