@@ -1,17 +1,22 @@
 """Manual account NAV observations. No ledger writes, FX, market or broker calls."""
-from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from datetime import datetime, timezone
 import hashlib
 import json
 import uuid
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 
 from database import get_db
 from models import AccountValuationSnapshot as Snapshot, TradingAccount, User
+from services.account_valuation_read_service import (
+    STALE_DAYS,
+    get_account_valuation_overview,
+    owned_rows,
+    serialize,
+    utc,
+)
 from services.auth_service import get_current_user
 from services.financial_command_service import (
     FinancialCommandError, begin_financial_command, complete_financial_command,
@@ -19,16 +24,11 @@ from services.financial_command_service import (
 )
 from services.timezone_service import LocalDateTimeError, normalize_user_datetime_to_utc
 from valuation_schemas import (
-    ValuationAccount, ValuationCreate, ValuationExport, ValuationOverview,
-    ValuationResponse, ValuationRevision, ValuationSubtotal,
+    ValuationCreate, ValuationExport, ValuationOverview,
+    ValuationResponse, ValuationRevision,
 )
 
 router = APIRouter(prefix='/api/account-valuations', tags=['Account Valuations'])
-STALE_DAYS = 7
-
-
-def utc(value: datetime) -> datetime:
-    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
 def fail(code: str, message: str, status: int = 409):
@@ -43,16 +43,6 @@ def owned_account(db: Session, user_id: int, public_id: str) -> TradingAccount:
     return row
 
 
-def owned_rows(db: Session, user_id: int):
-    parent = aliased(Snapshot)
-    return (db.query(Snapshot)
-            .join(TradingAccount, Snapshot.account_id == TradingAccount.id)
-            .outerjoin(parent, Snapshot.revision_of_id == parent.id)
-            .filter(Snapshot.user_id == user_id, TradingAccount.user_id == user_id,
-                    or_(Snapshot.revision_of_id.is_(None),
-                        (parent.user_id == user_id) & (parent.account_id == Snapshot.account_id))))
-
-
 def owned_snapshot(db: Session, user_id: int, public_id: str) -> Snapshot:
     row = owned_rows(db, user_id).filter(Snapshot.public_id == public_id).first()
     if row is None:
@@ -60,42 +50,9 @@ def owned_snapshot(db: Session, user_id: int, public_id: str) -> Snapshot:
     return row
 
 
-def serialize(row: Snapshot, account: TradingAccount, rows: list[Snapshot]) -> ValuationResponse:
-    by_id = {item.id: item for item in rows}
-    child = next((item for item in rows if item.revision_of_id == row.id), None)
-    parent = by_id.get(row.revision_of_id)
-    return ValuationResponse(
-        public_id=row.public_id, account_public_id=account.public_id,
-        amount=row.amount, currency=row.currency, as_of=utc(row.as_of), source=row.source,
-        note=row.note, revision_of=parent.public_id if parent else None,
-        revision_reason=row.revision_reason, superseded_by=child.public_id if child else None,
-        recorded_at=utc(row.created_at),
-    )
-
-
 @router.get('', response_model=ValuationOverview)
 def overview(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    now = datetime.now(timezone.utc)
-    accounts = db.query(TradingAccount).filter_by(user_id=current_user.id, is_active=True).order_by(TradingAccount.id).all()
-    rows = owned_rows(db, current_user.id).all()
-    superseded = {row.revision_of_id for row in rows if row.revision_of_id is not None}
-    result = []
-    currencies: dict[str, list[Snapshot]] = {}
-    for account in accounts:
-        candidates = [row for row in rows if row.account_id == account.id and row.id not in superseded]
-        latest = max(candidates, key=lambda row: (utc(row.as_of), row.id), default=None)
-        stale = latest is not None and utc(latest.as_of) < now - timedelta(days=STALE_DAYS)
-        result.append(ValuationAccount(public_id=account.public_id, name=account.name, broker=account.broker,
-                                       latest=serialize(latest, account, rows) if latest else None, stale=stale))
-        if latest:
-            currencies.setdefault(latest.currency, []).append(latest)
-    subtotals = [ValuationSubtotal(currency=currency, amount=sum((row.amount for row in group), Decimal('0')),
-                                  account_count=len(group), oldest_as_of=min(utc(row.as_of) for row in group),
-                                  newest_as_of=max(utc(row.as_of) for row in group))
-                 for currency, group in sorted(currencies.items())]
-    return ValuationOverview(generated_at=now, stale_after_days=STALE_DAYS, accounts=result, subtotals=subtotals,
-                             missing_account_count=sum(item.latest is None for item in result),
-                             stale_account_count=sum(item.stale for item in result))
+    return get_account_valuation_overview(db, user_id=current_user.id)
 
 
 @router.get('/export', response_model=ValuationExport)

@@ -2637,3 +2637,626 @@ class InsightArtifact(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     run = relationship("InsightRun", back_populates="artifacts")
+
+
+# ---------------------------------------------------------------------------
+# Decision journal (PJ-006 slice 1, append-only)
+# ---------------------------------------------------------------------------
+
+
+class DecisionImpulse(Base):
+    """Append-only impulse head row holding immutable identity and clock fields."""
+
+    __tablename__ = "decision_impulses"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_decision_impulses_owner_graph"),
+        CheckConstraint(
+            "entry_mode IN ('LIVE', 'BACKFILL')",
+            name="ck_decision_impulses_entry_mode",
+        ),
+        CheckConstraint(
+            "entry_mode = 'LIVE' OR length(trim(backfill_reason)) > 0",
+            name="ck_decision_impulses_backfill_reason",
+        ),
+        CheckConstraint(
+            "contrarian_answer IN ('WOULD_BUY', 'WOULD_NOT_BUY', 'UNSURE')",
+            name="ck_decision_impulses_contrarian_answer",
+        ),
+        Index("ix_decision_impulses_user_occurred", "user_id", "occurred_at"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    public_id = Column(
+        String(36),
+        nullable=False,
+        unique=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    entry_mode = Column(String(10), nullable=False)
+    occurred_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    backfill_reason = Column(Text, nullable=False, default="")
+    contrarian_answer = Column(String(16), nullable=False)
+    request_id = Column(String(100), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class DecisionImpulseVersion(Base):
+    """Append-only snapshot version of an impulse."""
+
+    __tablename__ = "decision_impulse_versions"
+    __table_args__ = (
+        UniqueConstraint(
+            "id",
+            "user_id",
+            name="uq_decision_impulse_versions_owner_graph",
+        ),
+        UniqueConstraint(
+            "impulse_id",
+            "version_no",
+            name="uq_decision_impulse_versions_no",
+        ),
+        ForeignKeyConstraint(
+            ["impulse_id", "user_id"],
+            ["decision_impulses.id", "decision_impulses.user_id"],
+            name="fk_decision_impulse_versions_head_owner",
+        ),
+        CheckConstraint("version_no >= 1", name="ck_decision_impulse_versions_no"),
+        CheckConstraint(
+            "change_kind IN ('CREATE', 'REVISE', 'REVIEW', 'REVISE_REVIEW', "
+            "'ARCHIVE_UNREVIEWED', 'WITHDRAW')",
+            name="ck_decision_impulse_versions_change_kind",
+        ),
+        CheckConstraint(
+            "change_kind = 'CREATE' OR change_kind = 'REVIEW' "
+            "OR length(trim(reason)) > 0",
+            name="ck_decision_impulse_versions_reason",
+        ),
+        CheckConstraint(
+            "length(trim(symbol)) > 0",
+            name="ck_decision_impulse_versions_symbol",
+        ),
+        CheckConstraint(
+            "market IN ('US', 'HK', 'CRYPTO', 'OTHER')",
+            name="ck_decision_impulse_versions_market",
+        ),
+        CheckConstraint(
+            "intended_action IN ('BUY', 'ADD', 'SELL', 'REDUCE', 'SHORT', 'OTHER')",
+            name="ck_decision_impulse_versions_intended_action",
+        ),
+        CheckConstraint(
+            "trigger_type IN ('SURGE_CHASE', 'DIP_BUY', 'PANIC_STOP', "
+            "'SOCIAL_MEDIA', 'NEWS', 'OTHER')",
+            name="ck_decision_impulse_versions_trigger_type",
+        ),
+        CheckConstraint(
+            "seen_price_currency IS NULL OR seen_price_currency IN ('USD', 'HKD', 'USDT')",
+            name="ck_decision_impulse_versions_seen_price_currency",
+        ),
+        CheckConstraint(
+            "seen_price IS NULL OR ("
+            "CAST(seen_price AS NUMERIC) > 0 "
+            "AND seen_price_currency IS NOT NULL "
+            "AND length(trim(seen_price_source)) > 0"
+            ")",
+            name="ck_decision_impulse_versions_seen_price",
+        ),
+        CheckConstraint(
+            "status IN ('OPEN', 'ABANDONED', 'EXECUTED', "
+            "'EXECUTED_PENDING_LINK', 'ARCHIVED_UNREVIEWED', 'WITHDRAWN')",
+            name="ck_decision_impulse_versions_status",
+        ),
+        CheckConstraint(
+            "review_judgement IS NULL OR review_judgement IN ('RIGHT', 'WRONG', 'UNCLEAR')",
+            name="ck_decision_impulse_versions_review_judgement",
+        ),
+        Index("ix_decision_impulse_versions_user_status", "user_id", "status"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    public_id = Column(
+        String(36),
+        nullable=False,
+        unique=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    impulse_id = Column(Integer, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    version_no = Column(Integer, nullable=False)
+    change_kind = Column(String(24), nullable=False)
+    reason = Column(Text, nullable=False, default="")
+    symbol = Column(String(32), nullable=False)
+    market = Column(String(10), nullable=False)
+    intended_action = Column(String(12), nullable=False)
+    trigger_type = Column(String(16), nullable=False)
+    trigger_note = Column(String(500), nullable=False, default="")
+    intent_note = Column(String(500), nullable=False, default="")
+    seen_price = Column(ValuationAmount(), nullable=True)
+    seen_price_currency = Column(String(8), nullable=True)
+    seen_price_source = Column(String(120), nullable=False, default="")
+    cooldown_until = Column(DateTime(timezone=True), nullable=False)
+    status = Column(String(24), nullable=False)
+    review_judgement = Column(String(12), nullable=True)
+    review_note = Column(String(1000), nullable=False, default="")
+    pending_link_note = Column(String(300), nullable=False, default="")
+    request_id = Column(String(100), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class DecisionImpulseTradeLink(Base):
+    """Append-only trade public-ID links attached to an impulse version (no FK to trade tables)."""
+
+    __tablename__ = "decision_impulse_trade_links"
+    __table_args__ = (
+        UniqueConstraint(
+            "impulse_version_id",
+            "position_event_public_id",
+            name="uq_decision_impulse_trade_links_version_event",
+        ),
+        ForeignKeyConstraint(
+            ["impulse_version_id", "user_id"],
+            ["decision_impulse_versions.id", "decision_impulse_versions.user_id"],
+            name="fk_decision_impulse_trade_links_version_owner",
+        ),
+        CheckConstraint(
+            "event_type_at_link IN ('OPEN', 'ADD', 'REDUCE', 'CLOSE')",
+            name="ck_decision_impulse_trade_links_event_type",
+        ),
+        Index(
+            "ix_decision_impulse_trade_links_user_version",
+            "user_id",
+            "impulse_version_id",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    public_id = Column(
+        String(36),
+        nullable=False,
+        unique=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    impulse_version_id = Column(Integer, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    position_event_public_id = Column(String(36), nullable=False)
+    trading_position_public_id = Column(String(36), nullable=False)
+    account_public_id = Column(String(36), nullable=False)
+    event_type_at_link = Column(String(20), nullable=False)
+    event_time_at_link = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class DecisionPriceEvaluation(Base):
+    """Append-only system daily price evidence evaluation written by the background job."""
+
+    __tablename__ = "decision_price_evaluations"
+    __table_args__ = (
+        UniqueConstraint(
+            "id",
+            "user_id",
+            name="uq_decision_price_evaluations_owner_graph",
+        ),
+        UniqueConstraint(
+            "impulse_id",
+            "kind",
+            "inputs_hash",
+            name="uq_decision_price_evaluations_inputs",
+        ),
+        ForeignKeyConstraint(
+            ["impulse_id", "user_id"],
+            ["decision_impulses.id", "decision_impulses.user_id"],
+            name="fk_decision_price_evaluations_impulse_owner",
+        ),
+        CheckConstraint(
+            "impulse_version_no >= 1",
+            name="ck_decision_price_evaluations_version_no",
+        ),
+        CheckConstraint(
+            "kind IN ('BETTER_PRICE', 'OUTCOME_7D', 'OUTCOME_30D')",
+            name="ck_decision_price_evaluations_kind",
+        ),
+        CheckConstraint(
+            "result IN ('TOUCHED', 'NOT_TOUCHED', 'UP', 'DOWN', 'FLAT', 'UNKNOWN')",
+            name="ck_decision_price_evaluations_result",
+        ),
+        CheckConstraint(
+            "algorithm IN ('touch.v1', 'outcome.v1')",
+            name="ck_decision_price_evaluations_algorithm",
+        ),
+        Index(
+            "ix_decision_price_evaluations_lookup",
+            "user_id",
+            "impulse_id",
+            "kind",
+            "id",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    public_id = Column(
+        String(36),
+        nullable=False,
+        unique=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    impulse_id = Column(Integer, nullable=False)
+    impulse_version_no = Column(Integer, nullable=False)
+    kind = Column(String(16), nullable=False)
+    result = Column(String(12), nullable=False)
+    reason_code = Column(String(32), nullable=False, default="")
+    algorithm = Column(String(16), nullable=False)
+    evaluation_snapshot = Column(JSON, nullable=False)
+    inputs_hash = Column(String(64), nullable=False)
+    job_run_public_id = Column(String(36), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class DecisionManualPrice(Base):
+    """Append-only manual price observation or user touch confirmation chain."""
+
+    __tablename__ = "decision_manual_prices"
+    __table_args__ = (
+        UniqueConstraint(
+            "id",
+            "user_id",
+            name="uq_decision_manual_prices_owner_graph",
+        ),
+        UniqueConstraint(
+            "id",
+            "impulse_id",
+            "user_id",
+            name="uq_decision_manual_prices_impulse_owner_graph",
+        ),
+        UniqueConstraint(
+            "revision_of_id",
+            name="uq_decision_manual_prices_revision_of",
+        ),
+        ForeignKeyConstraint(
+            ["impulse_id", "user_id"],
+            ["decision_impulses.id", "decision_impulses.user_id"],
+            name="fk_decision_manual_prices_impulse_owner",
+        ),
+        ForeignKeyConstraint(
+            ["evaluation_id", "user_id"],
+            ["decision_price_evaluations.id", "decision_price_evaluations.user_id"],
+            name="fk_decision_manual_prices_evaluation_owner",
+        ),
+        ForeignKeyConstraint(
+            ["revision_of_id", "impulse_id", "user_id"],
+            [
+                "decision_manual_prices.id",
+                "decision_manual_prices.impulse_id",
+                "decision_manual_prices.user_id",
+            ],
+            name="fk_decision_manual_prices_revision_owner",
+        ),
+        CheckConstraint(
+            "kind IN ('PRICE_OBSERVATION', 'TOUCH_CONFIRMATION')",
+            name="ck_decision_manual_prices_kind",
+        ),
+        CheckConstraint(
+            "currency IN ('USD', 'HKD', 'USDT')",
+            name="ck_decision_manual_prices_currency",
+        ),
+        CheckConstraint(
+            "touch_result IS NULL OR touch_result IN ('TOUCHED', 'NOT_TOUCHED')",
+            name="ck_decision_manual_prices_touch_result",
+        ),
+        CheckConstraint(
+            "length(trim(source_note)) > 0",
+            name="ck_decision_manual_prices_source_note",
+        ),
+        CheckConstraint(
+            "price IS NULL OR CAST(price AS NUMERIC) > 0",
+            name="ck_decision_manual_prices_price_positive",
+        ),
+        CheckConstraint(
+            "(kind = 'PRICE_OBSERVATION' AND price IS NOT NULL AND touch_result IS NULL) "
+            "OR (kind = 'TOUCH_CONFIRMATION' AND touch_result IS NOT NULL)",
+            name="ck_decision_manual_prices_kind_payload",
+        ),
+        CheckConstraint(
+            "revision_of_id IS NULL OR length(trim(reason)) > 0",
+            name="ck_decision_manual_prices_reason",
+        ),
+        CheckConstraint(
+            "withdrawn = false OR revision_of_id IS NOT NULL",
+            name="ck_decision_manual_prices_withdrawn",
+        ),
+        Index(
+            "ix_decision_manual_prices_user_impulse",
+            "user_id",
+            "impulse_id",
+            "id",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    public_id = Column(
+        String(36),
+        nullable=False,
+        unique=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    impulse_id = Column(Integer, nullable=False)
+    kind = Column(String(20), nullable=False)
+    observed_date = Column(Date, nullable=False)
+    price = Column(ValuationAmount(), nullable=True)
+    currency = Column(String(8), nullable=False)
+    touch_result = Column(String(12), nullable=True)
+    evaluation_id = Column(Integer, nullable=True)
+    source_note = Column(String(200), nullable=False)
+    revision_of_id = Column(Integer, nullable=True)
+    reason = Column(Text, nullable=False, default="")
+    withdrawn = Column(Boolean, nullable=False, default=False)
+    request_id = Column(String(100), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class WeeklyCheck(Base):
+    """Append-only weekly check head row freezing timezone and UTC week bounds."""
+
+    __tablename__ = "weekly_checks"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_weekly_checks_owner_graph"),
+        UniqueConstraint("user_id", "week_start", name="uq_weekly_checks_user_week"),
+        CheckConstraint("ends_at > starts_at", name="ck_weekly_checks_bounds"),
+        Index("ix_weekly_checks_user_week_start", "user_id", "week_start"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    public_id = Column(
+        String(36),
+        nullable=False,
+        unique=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    week_start = Column(Date, nullable=False)
+    timezone = Column(String(64), nullable=False)
+    starts_at = Column(DateTime(timezone=True), nullable=False)
+    ends_at = Column(DateTime(timezone=True), nullable=False)
+    request_id = Column(String(100), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class ImprovementItem(Base):
+    """Append-only head row for a weekly-review improvement item."""
+
+    __tablename__ = "improvement_items"
+    __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_improvement_items_owner_graph"),
+        ForeignKeyConstraint(
+            ["origin_weekly_check_id", "user_id"],
+            ["weekly_checks.id", "weekly_checks.user_id"],
+            name="fk_improvement_items_weekly_check_owner",
+        ),
+        Index("ix_improvement_items_user_created", "user_id", "id"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    public_id = Column(
+        String(36),
+        nullable=False,
+        unique=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    origin_weekly_check_id = Column(Integer, nullable=False)
+    request_id = Column(String(100), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class ImprovementItemVersion(Base):
+    """Append-only snapshot version of an improvement item."""
+
+    __tablename__ = "improvement_item_versions"
+    __table_args__ = (
+        UniqueConstraint(
+            "improvement_item_id",
+            "version_no",
+            name="uq_improvement_item_versions_no",
+        ),
+        ForeignKeyConstraint(
+            ["improvement_item_id", "user_id"],
+            ["improvement_items.id", "improvement_items.user_id"],
+            name="fk_improvement_item_versions_head_owner",
+        ),
+        ForeignKeyConstraint(
+            ["superseded_by_id", "user_id"],
+            ["improvement_items.id", "improvement_items.user_id"],
+            name="fk_improvement_item_versions_superseded_owner",
+        ),
+        CheckConstraint("version_no >= 1", name="ck_improvement_item_versions_no"),
+        CheckConstraint(
+            "change_kind IN ('CREATE', 'REVISE', 'SUPERSEDE', 'WITHDRAW')",
+            name="ck_improvement_item_versions_change_kind",
+        ),
+        CheckConstraint(
+            "status IN ('ACTIVE', 'SUPERSEDED', 'WITHDRAWN')",
+            name="ck_improvement_item_versions_status",
+        ),
+        CheckConstraint(
+            "length(trim(text)) > 0",
+            name="ck_improvement_item_versions_text",
+        ),
+        CheckConstraint(
+            "change_kind = 'CREATE' OR length(trim(reason)) > 0",
+            name="ck_improvement_item_versions_reason",
+        ),
+        CheckConstraint(
+            "(status = 'SUPERSEDED' AND superseded_by_id IS NOT NULL) "
+            "OR (status <> 'SUPERSEDED' AND superseded_by_id IS NULL)",
+            name="ck_improvement_item_versions_superseded",
+        ),
+        Index("ix_improvement_item_versions_user_status", "user_id", "status"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    public_id = Column(
+        String(36),
+        nullable=False,
+        unique=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    improvement_item_id = Column(Integer, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    version_no = Column(Integer, nullable=False)
+    change_kind = Column(String(16), nullable=False)
+    status = Column(String(16), nullable=False)
+    text = Column(String(300), nullable=False)
+    reason = Column(Text, nullable=False, default="")
+    superseded_by_id = Column(Integer, nullable=True)
+    request_id = Column(String(100), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class WeeklyCheckVersion(Base):
+    """Append-only snapshot version of a weekly check."""
+
+    __tablename__ = "weekly_check_versions"
+    __table_args__ = (
+        UniqueConstraint(
+            "weekly_check_id",
+            "version_no",
+            name="uq_weekly_check_versions_no",
+        ),
+        ForeignKeyConstraint(
+            ["weekly_check_id", "user_id"],
+            ["weekly_checks.id", "weekly_checks.user_id"],
+            name="fk_weekly_check_versions_head_owner",
+        ),
+        ForeignKeyConstraint(
+            ["improvement_id", "user_id"],
+            ["improvement_items.id", "improvement_items.user_id"],
+            name="fk_weekly_check_versions_improvement_owner",
+        ),
+        CheckConstraint("version_no >= 1", name="ck_weekly_check_versions_no"),
+        CheckConstraint(
+            "change_kind IN ('CREATE', 'REVISE', 'WITHDRAW', 'RESTORE')",
+            name="ck_weekly_check_versions_change_kind",
+        ),
+        CheckConstraint(
+            "change_kind = 'CREATE' OR length(trim(reason)) > 0",
+            name="ck_weekly_check_versions_reason",
+        ),
+        CheckConstraint(
+            "status IN ('COMPLETED', 'WITHDRAWN')",
+            name="ck_weekly_check_versions_status",
+        ),
+        CheckConstraint(
+            "completion_mode IN ('FULL', 'QUICK_NO_CHANGE')",
+            name="ck_weekly_check_versions_completion_mode",
+        ),
+        Index(
+            "ix_weekly_check_versions_user_check",
+            "user_id",
+            "weekly_check_id",
+            "version_no",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    public_id = Column(
+        String(36),
+        nullable=False,
+        unique=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    weekly_check_id = Column(Integer, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    version_no = Column(Integer, nullable=False)
+    change_kind = Column(String(16), nullable=False)
+    reason = Column(Text, nullable=False, default="")
+    status = Column(String(12), nullable=False)
+    completion_mode = Column(String(16), nullable=False)
+    went_well = Column(String(1000), nullable=False, default="")
+    recurring_issue = Column(String(1000), nullable=False, default="")
+    improvement_id = Column(Integer, nullable=True)
+    summary_snapshot = Column(JSON, nullable=False)
+    request_id = Column(String(100), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+_APPEND_ONLY_DECISION_MODELS = (
+    DecisionImpulse,
+    DecisionImpulseVersion,
+    DecisionImpulseTradeLink,
+    DecisionPriceEvaluation,
+    DecisionManualPrice,
+    WeeklyCheck,
+    WeeklyCheckVersion,
+    ImprovementItem,
+    ImprovementItemVersion,
+)
+_APPEND_ONLY_DECISION_TABLES = frozenset(
+    model.__tablename__ for model in _APPEND_ONLY_DECISION_MODELS
+)
+
+
+@event.listens_for(Session, "before_flush")
+def _protect_decision_journal_history(session, flush_context, instances) -> None:
+    for row in session.dirty.union(session.deleted):
+        if isinstance(row, _APPEND_ONLY_DECISION_MODELS) and (
+            row in session.deleted
+            or session.is_modified(row, include_collections=False)
+        ):
+            raise ValueError("Decision journal records are append-only")
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _protect_decision_journal_bulk_mutation(orm_execute_state) -> None:
+    if not (orm_execute_state.is_update or orm_execute_state.is_delete):
+        return
+    target_tables: set[str] = set()
+    mapper = orm_execute_state.bind_mapper
+    if mapper is not None and mapper.local_table is not None:
+        target_tables.add(mapper.local_table.name)
+    stmt = orm_execute_state.statement
+    table = getattr(stmt, "table", None)
+    if table is not None and getattr(table, "name", None):
+        target_tables.add(table.name)
+    if target_tables & _APPEND_ONLY_DECISION_TABLES:
+        raise ValueError("Decision journal records are append-only")

@@ -346,6 +346,48 @@
         "title": "AmbiguousOpenPositionDetail",
         "type": "object"
       },
+      "ArchiveOverdue": {
+        "additionalProperties": false,
+        "properties": {
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start"
+        ],
+        "title": "ArchiveOverdue",
+        "type": "object"
+      },
+      "ArchiveOverdueOut": {
+        "properties": {
+          "archived_count": {
+            "title": "Archived Count",
+            "type": "integer"
+          },
+          "archived_impulse_public_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Archived Impulse Public Ids",
+            "type": "array"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "archived_count",
+          "archived_impulse_public_ids"
+        ],
+        "title": "ArchiveOverdueOut",
+        "type": "object"
+      },
       "AssetCoreTypeEnum": {
         "enum": [
           "STOCK",
@@ -464,6 +506,28 @@
           "instrument"
         ],
         "title": "AssetMetadataResponse",
+        "type": "object"
+      },
+      "Backfill": {
+        "additionalProperties": false,
+        "properties": {
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occurred_at",
+          "reason"
+        ],
+        "title": "Backfill",
         "type": "object"
       },
       "BatchTypeEnum": {
@@ -966,6 +1030,190 @@
         ],
         "title": "DataSourceEnum",
         "type": "string"
+      },
+      "DecisionExport": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/DecisionExportCounts"
+          },
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          },
+          "format": {
+            "const": "decision-journal.v1",
+            "title": "Format",
+            "type": "string"
+          },
+          "improvements": {
+            "items": {
+              "$ref": "#/components/schemas/ImprovementOut"
+            },
+            "title": "Improvements",
+            "type": "array"
+          },
+          "impulses": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionImpulseExportOut"
+            },
+            "title": "Impulses",
+            "type": "array"
+          },
+          "manual_prices": {
+            "items": {
+              "$ref": "#/components/schemas/ManualPriceOut"
+            },
+            "title": "Manual Prices",
+            "type": "array"
+          },
+          "price_evaluations": {
+            "items": {
+              "$ref": "#/components/schemas/PriceEvaluationOut"
+            },
+            "title": "Price Evaluations",
+            "type": "array"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "weekly_checks": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyCheckDetail"
+            },
+            "title": "Weekly Checks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "exported_at",
+          "timezone",
+          "impulses",
+          "manual_prices",
+          "price_evaluations",
+          "weekly_checks",
+          "improvements",
+          "counts",
+          "sha256"
+        ],
+        "title": "DecisionExport",
+        "type": "object"
+      },
+      "DecisionExportCounts": {
+        "properties": {
+          "improvement_versions": {
+            "title": "Improvement Versions",
+            "type": "integer"
+          },
+          "improvements": {
+            "title": "Improvements",
+            "type": "integer"
+          },
+          "impulse_versions": {
+            "title": "Impulse Versions",
+            "type": "integer"
+          },
+          "impulses": {
+            "title": "Impulses",
+            "type": "integer"
+          },
+          "manual_prices": {
+            "title": "Manual Prices",
+            "type": "integer"
+          },
+          "price_evaluations": {
+            "title": "Price Evaluations",
+            "type": "integer"
+          },
+          "trade_links": {
+            "title": "Trade Links",
+            "type": "integer"
+          },
+          "weekly_check_versions": {
+            "title": "Weekly Check Versions",
+            "type": "integer"
+          },
+          "weekly_checks": {
+            "title": "Weekly Checks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "impulses",
+          "impulse_versions",
+          "trade_links",
+          "manual_prices",
+          "price_evaluations",
+          "weekly_checks",
+          "weekly_check_versions",
+          "improvements",
+          "improvement_versions"
+        ],
+        "title": "DecisionExportCounts",
+        "type": "object"
+      },
+      "DecisionImpulseExportOut": {
+        "properties": {
+          "backfill_reason": {
+            "title": "Backfill Reason",
+            "type": "string"
+          },
+          "contrarian_answer": {
+            "enum": [
+              "WOULD_BUY",
+              "WOULD_NOT_BUY",
+              "UNSURE"
+            ],
+            "title": "Contrarian Answer",
+            "type": "string"
+          },
+          "entry_mode": {
+            "enum": [
+              "LIVE",
+              "BACKFILL"
+            ],
+            "title": "Entry Mode",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ImpulseVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "public_id",
+          "entry_mode",
+          "backfill_reason",
+          "occurred_at",
+          "recorded_at",
+          "contrarian_answer",
+          "versions"
+        ],
+        "title": "DecisionImpulseExportOut",
+        "type": "object"
       },
       "ExecutionDriftSummary": {
         "properties": {
@@ -1491,6 +1739,985 @@
           "warning_rows"
         ],
         "title": "ImportSessionResponse",
+        "type": "object"
+      },
+      "ImprovementChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "KEEP",
+              "REPLACE",
+              "NONE"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "expected_active_public_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Active Public Id"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "ImprovementChoice",
+        "type": "object"
+      },
+      "ImprovementOut": {
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/ImprovementVersionOut"
+          },
+          "origin_weekly_check_public_id": {
+            "title": "Origin Weekly Check Public Id",
+            "type": "string"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ImprovementVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "public_id",
+          "origin_weekly_check_public_id",
+          "recorded_at",
+          "current",
+          "versions"
+        ],
+        "title": "ImprovementOut",
+        "type": "object"
+      },
+      "ImprovementRevision": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "text",
+          "reason"
+        ],
+        "title": "ImprovementRevision",
+        "type": "object"
+      },
+      "ImprovementVersionOut": {
+        "properties": {
+          "change_kind": {
+            "enum": [
+              "CREATE",
+              "REVISE",
+              "SUPERSEDE",
+              "WITHDRAW"
+            ],
+            "title": "Change Kind",
+            "type": "string"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "SUPERSEDED",
+              "WITHDRAWN"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "superseded_by_public_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By Public Id"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "version_no": {
+            "title": "Version No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "public_id",
+          "version_no",
+          "change_kind",
+          "status",
+          "text",
+          "reason",
+          "superseded_by_public_id",
+          "recorded_at"
+        ],
+        "title": "ImprovementVersionOut",
+        "type": "object"
+      },
+      "ImprovementsListOut": {
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImprovementOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ImprovementOut"
+            },
+            "title": "History",
+            "type": "array"
+          }
+        },
+        "required": [
+          "active",
+          "history"
+        ],
+        "title": "ImprovementsListOut",
+        "type": "object"
+      },
+      "ImpulseCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "backfill": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Backfill"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contrarian_answer": {
+            "enum": [
+              "WOULD_BUY",
+              "WOULD_NOT_BUY",
+              "UNSURE"
+            ],
+            "title": "Contrarian Answer",
+            "type": "string"
+          },
+          "cooldown_hours": {
+            "default": 24,
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Cooldown Hours",
+            "type": "integer"
+          },
+          "intended_action": {
+            "enum": [
+              "BUY",
+              "ADD",
+              "SELL",
+              "REDUCE",
+              "SHORT",
+              "OTHER"
+            ],
+            "title": "Intended Action",
+            "type": "string"
+          },
+          "intent_note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Intent Note",
+            "type": "string"
+          },
+          "market": {
+            "enum": [
+              "US",
+              "HK",
+              "CRYPTO",
+              "OTHER"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "seen_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeenPrice-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "symbol": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Symbol",
+            "type": "string"
+          },
+          "trigger_note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Trigger Note",
+            "type": "string"
+          },
+          "trigger_type": {
+            "enum": [
+              "SURGE_CHASE",
+              "DIP_BUY",
+              "PANIC_STOP",
+              "SOCIAL_MEDIA",
+              "NEWS",
+              "OTHER"
+            ],
+            "title": "Trigger Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contrarian_answer",
+          "symbol",
+          "market",
+          "intended_action",
+          "trigger_type"
+        ],
+        "title": "ImpulseCreate",
+        "type": "object"
+      },
+      "ImpulseDetail": {
+        "properties": {
+          "backfill_reason": {
+            "title": "Backfill Reason",
+            "type": "string"
+          },
+          "contrarian_answer": {
+            "enum": [
+              "WOULD_BUY",
+              "WOULD_NOT_BUY",
+              "UNSURE"
+            ],
+            "title": "Contrarian Answer",
+            "type": "string"
+          },
+          "current": {
+            "$ref": "#/components/schemas/ImpulseVersionOut"
+          },
+          "display_state": {
+            "enum": [
+              "COOLING",
+              "AWAITING_REVIEW",
+              "ABANDONED",
+              "EXECUTED",
+              "EXECUTED_LINK_INACTIVE",
+              "EXECUTED_PENDING_LINK",
+              "ARCHIVED_UNREVIEWED",
+              "WITHDRAWN"
+            ],
+            "title": "Display State",
+            "type": "string"
+          },
+          "entry_mode": {
+            "enum": [
+              "LIVE",
+              "BACKFILL"
+            ],
+            "title": "Entry Mode",
+            "type": "string"
+          },
+          "is_late_reviewed": {
+            "title": "Is Late Reviewed",
+            "type": "boolean"
+          },
+          "manual_prices": {
+            "items": {
+              "$ref": "#/components/schemas/ManualPriceOut"
+            },
+            "title": "Manual Prices",
+            "type": "array"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "reviewed_before_cooldown_end": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed Before Cooldown End"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ImpulseVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "public_id",
+          "entry_mode",
+          "backfill_reason",
+          "occurred_at",
+          "recorded_at",
+          "contrarian_answer",
+          "current",
+          "versions",
+          "display_state",
+          "reviewed_before_cooldown_end",
+          "is_late_reviewed",
+          "manual_prices"
+        ],
+        "title": "ImpulseDetail",
+        "type": "object"
+      },
+      "ImpulseReview": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "judgement": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RIGHT",
+                  "WRONG",
+                  "UNCLEAR"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judgement"
+          },
+          "outcome": {
+            "enum": [
+              "ABANDONED",
+              "EXECUTED",
+              "EXECUTED_PENDING_LINK"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "pending_link_note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Pending Link Note",
+            "type": "string"
+          },
+          "position_event_public_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Position Event Public Ids",
+            "type": "array"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Reason",
+            "type": "string"
+          },
+          "review_note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Review Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "outcome"
+        ],
+        "title": "ImpulseReview",
+        "type": "object"
+      },
+      "ImpulseRevision": {
+        "additionalProperties": false,
+        "properties": {
+          "clear_seen_price": {
+            "default": false,
+            "title": "Clear Seen Price",
+            "type": "boolean"
+          },
+          "cooldown_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooldown Until"
+          },
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "intended_action": {
+            "anyOf": [
+              {
+                "enum": [
+                  "BUY",
+                  "ADD",
+                  "SELL",
+                  "REDUCE",
+                  "SHORT",
+                  "OTHER"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intended Action"
+          },
+          "intent_note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Note"
+          },
+          "market": {
+            "anyOf": [
+              {
+                "enum": [
+                  "US",
+                  "HK",
+                  "CRYPTO",
+                  "OTHER"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "seen_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeenPrice-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "trigger_note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger Note"
+          },
+          "trigger_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SURGE_CHASE",
+                  "DIP_BUY",
+                  "PANIC_STOP",
+                  "SOCIAL_MEDIA",
+                  "NEWS",
+                  "OTHER"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger Type"
+          }
+        },
+        "required": [
+          "expected_version",
+          "reason"
+        ],
+        "title": "ImpulseRevision",
+        "type": "object"
+      },
+      "ImpulseSummary": {
+        "properties": {
+          "active_link_count": {
+            "title": "Active Link Count",
+            "type": "integer"
+          },
+          "backfill_reason": {
+            "title": "Backfill Reason",
+            "type": "string"
+          },
+          "contrarian_answer": {
+            "enum": [
+              "WOULD_BUY",
+              "WOULD_NOT_BUY",
+              "UNSURE"
+            ],
+            "title": "Contrarian Answer",
+            "type": "string"
+          },
+          "cooldown_until": {
+            "format": "date-time",
+            "title": "Cooldown Until",
+            "type": "string"
+          },
+          "display_state": {
+            "enum": [
+              "COOLING",
+              "AWAITING_REVIEW",
+              "ABANDONED",
+              "EXECUTED",
+              "EXECUTED_LINK_INACTIVE",
+              "EXECUTED_PENDING_LINK",
+              "ARCHIVED_UNREVIEWED",
+              "WITHDRAWN"
+            ],
+            "title": "Display State",
+            "type": "string"
+          },
+          "entry_mode": {
+            "enum": [
+              "LIVE",
+              "BACKFILL"
+            ],
+            "title": "Entry Mode",
+            "type": "string"
+          },
+          "intended_action": {
+            "enum": [
+              "BUY",
+              "ADD",
+              "SELL",
+              "REDUCE",
+              "SHORT",
+              "OTHER"
+            ],
+            "title": "Intended Action",
+            "type": "string"
+          },
+          "intent_note": {
+            "title": "Intent Note",
+            "type": "string"
+          },
+          "is_late_reviewed": {
+            "title": "Is Late Reviewed",
+            "type": "boolean"
+          },
+          "judgement": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RIGHT",
+                  "WRONG",
+                  "UNCLEAR"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judgement"
+          },
+          "link_count": {
+            "title": "Link Count",
+            "type": "integer"
+          },
+          "market": {
+            "enum": [
+              "US",
+              "HK",
+              "CRYPTO",
+              "OTHER"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "pending_link_note": {
+            "title": "Pending Link Note",
+            "type": "string"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "review_note": {
+            "title": "Review Note",
+            "type": "string"
+          },
+          "reviewed_before_cooldown_end": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed Before Cooldown End"
+          },
+          "seen_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeenPrice-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "OPEN",
+              "ABANDONED",
+              "EXECUTED",
+              "EXECUTED_PENDING_LINK",
+              "ARCHIVED_UNREVIEWED",
+              "WITHDRAWN"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "trigger_note": {
+            "title": "Trigger Note",
+            "type": "string"
+          },
+          "trigger_type": {
+            "enum": [
+              "SURGE_CHASE",
+              "DIP_BUY",
+              "PANIC_STOP",
+              "SOCIAL_MEDIA",
+              "NEWS",
+              "OTHER"
+            ],
+            "title": "Trigger Type",
+            "type": "string"
+          },
+          "version_no": {
+            "title": "Version No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "public_id",
+          "entry_mode",
+          "backfill_reason",
+          "occurred_at",
+          "recorded_at",
+          "contrarian_answer",
+          "version_no",
+          "symbol",
+          "market",
+          "intended_action",
+          "trigger_type",
+          "trigger_note",
+          "intent_note",
+          "seen_price",
+          "cooldown_until",
+          "status",
+          "display_state",
+          "judgement",
+          "review_note",
+          "pending_link_note",
+          "link_count",
+          "active_link_count",
+          "reviewed_before_cooldown_end",
+          "is_late_reviewed"
+        ],
+        "title": "ImpulseSummary",
+        "type": "object"
+      },
+      "ImpulseVersionOut": {
+        "properties": {
+          "change_kind": {
+            "enum": [
+              "CREATE",
+              "REVISE",
+              "REVIEW",
+              "REVISE_REVIEW",
+              "ARCHIVE_UNREVIEWED",
+              "WITHDRAW"
+            ],
+            "title": "Change Kind",
+            "type": "string"
+          },
+          "cooldown_until": {
+            "format": "date-time",
+            "title": "Cooldown Until",
+            "type": "string"
+          },
+          "intended_action": {
+            "enum": [
+              "BUY",
+              "ADD",
+              "SELL",
+              "REDUCE",
+              "SHORT",
+              "OTHER"
+            ],
+            "title": "Intended Action",
+            "type": "string"
+          },
+          "intent_note": {
+            "title": "Intent Note",
+            "type": "string"
+          },
+          "judgement": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RIGHT",
+                  "WRONG",
+                  "UNCLEAR"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judgement"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/TradeLinkOut"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "market": {
+            "enum": [
+              "US",
+              "HK",
+              "CRYPTO",
+              "OTHER"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "pending_link_note": {
+            "title": "Pending Link Note",
+            "type": "string"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "review_note": {
+            "title": "Review Note",
+            "type": "string"
+          },
+          "seen_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeenPrice-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "OPEN",
+              "ABANDONED",
+              "EXECUTED",
+              "EXECUTED_PENDING_LINK",
+              "ARCHIVED_UNREVIEWED",
+              "WITHDRAWN"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "trigger_note": {
+            "title": "Trigger Note",
+            "type": "string"
+          },
+          "trigger_type": {
+            "enum": [
+              "SURGE_CHASE",
+              "DIP_BUY",
+              "PANIC_STOP",
+              "SOCIAL_MEDIA",
+              "NEWS",
+              "OTHER"
+            ],
+            "title": "Trigger Type",
+            "type": "string"
+          },
+          "version_no": {
+            "title": "Version No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "public_id",
+          "version_no",
+          "change_kind",
+          "reason",
+          "symbol",
+          "market",
+          "intended_action",
+          "trigger_type",
+          "trigger_note",
+          "intent_note",
+          "seen_price",
+          "cooldown_until",
+          "status",
+          "judgement",
+          "review_note",
+          "pending_link_note",
+          "links",
+          "recorded_at"
+        ],
+        "title": "ImpulseVersionOut",
         "type": "object"
       },
       "InboxSeverityEnum": {
@@ -2528,6 +3755,302 @@
         "title": "JournalWeeklyDisciplineSnapshot",
         "type": "object"
       },
+      "ManualPriceCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "enum": [
+              "USD",
+              "HKD",
+              "USDT"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "PRICE_OBSERVATION",
+              "TOUCH_CONFIRMATION"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "observed_date": {
+            "format": "date",
+            "title": "Observed Date",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,21}0*$)\\d{0,12}\\.\\d{0,8}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "source_note": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Source Note",
+            "type": "string"
+          },
+          "touch_result": {
+            "anyOf": [
+              {
+                "enum": [
+                  "TOUCHED",
+                  "NOT_TOUCHED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Touch Result"
+          }
+        },
+        "required": [
+          "kind",
+          "observed_date",
+          "currency",
+          "source_note"
+        ],
+        "title": "ManualPriceCreate",
+        "type": "object"
+      },
+      "ManualPriceOut": {
+        "properties": {
+          "currency": {
+            "enum": [
+              "USD",
+              "HKD",
+              "USDT"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "evaluation_public_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Public Id"
+          },
+          "impulse_public_id": {
+            "title": "Impulse Public Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "PRICE_OBSERVATION",
+              "TOUCH_CONFIRMATION"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "observed_date": {
+            "format": "date",
+            "title": "Observed Date",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "revision_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Of"
+          },
+          "source_note": {
+            "title": "Source Note",
+            "type": "string"
+          },
+          "superseded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By"
+          },
+          "touch_result": {
+            "anyOf": [
+              {
+                "enum": [
+                  "TOUCHED",
+                  "NOT_TOUCHED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Touch Result"
+          },
+          "withdrawn": {
+            "title": "Withdrawn",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "public_id",
+          "impulse_public_id",
+          "kind",
+          "observed_date",
+          "price",
+          "currency",
+          "touch_result",
+          "evaluation_public_id",
+          "source_note",
+          "revision_of",
+          "superseded_by",
+          "reason",
+          "withdrawn",
+          "recorded_at"
+        ],
+        "title": "ManualPriceOut",
+        "type": "object"
+      },
+      "ManualPriceRevision": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "enum": [
+              "USD",
+              "HKD",
+              "USDT"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "PRICE_OBSERVATION",
+              "TOUCH_CONFIRMATION"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "observed_date": {
+            "format": "date",
+            "title": "Observed Date",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,21}0*$)\\d{0,12}\\.\\d{0,8}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "source_note": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Source Note",
+            "type": "string"
+          },
+          "touch_result": {
+            "anyOf": [
+              {
+                "enum": [
+                  "TOUCHED",
+                  "NOT_TOUCHED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Touch Result"
+          }
+        },
+        "required": [
+          "kind",
+          "observed_date",
+          "currency",
+          "source_note",
+          "reason"
+        ],
+        "title": "ManualPriceRevision",
+        "type": "object"
+      },
+      "ManualPriceWithdraw": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ManualPriceWithdraw",
+        "type": "object"
+      },
       "MaturityEnum": {
         "enum": [
           "INSUFFICIENT_SAMPLE",
@@ -2536,6 +4059,98 @@
         ],
         "title": "MaturityEnum",
         "type": "string"
+      },
+      "MirrorOut": {
+        "properties": {
+          "active_improvement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImprovementOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "market": {
+            "enum": [
+              "US",
+              "HK",
+              "CRYPTO",
+              "OTHER"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "min_sample_for_ratio": {
+            "title": "Min Sample For Ratio",
+            "type": "integer"
+          },
+          "past_impulses": {
+            "items": {
+              "$ref": "#/components/schemas/ImpulseSummary"
+            },
+            "title": "Past Impulses",
+            "type": "array"
+          },
+          "price_outcomes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PriceOutcomeSummary"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Outcomes"
+          },
+          "related_trades": {
+            "items": {
+              "$ref": "#/components/schemas/TradeRef"
+            },
+            "title": "Related Trades",
+            "type": "array"
+          },
+          "related_trades_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Related Trades Note"
+          },
+          "review_counts": {
+            "$ref": "#/components/schemas/ReviewCounts"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "market",
+          "generated_at",
+          "past_impulses",
+          "review_counts",
+          "related_trades",
+          "active_improvement",
+          "price_outcomes",
+          "min_sample_for_ratio"
+        ],
+        "title": "MirrorOut",
+        "type": "object"
       },
       "OpenPositionExistsDetail": {
         "additionalProperties": false,
@@ -3859,6 +5474,129 @@
         "title": "PositionUpdate",
         "type": "object"
       },
+      "PriceEvaluationOut": {
+        "properties": {
+          "algorithm": {
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "evaluated_at": {
+            "format": "date-time",
+            "title": "Evaluated At",
+            "type": "string"
+          },
+          "evaluation_snapshot": {
+            "additionalProperties": true,
+            "title": "Evaluation Snapshot",
+            "type": "object"
+          },
+          "impulse_public_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impulse Public Id"
+          },
+          "impulse_version_no": {
+            "title": "Impulse Version No",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "reason_code": {
+            "title": "Reason Code",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_id",
+          "kind",
+          "result",
+          "reason_code",
+          "algorithm",
+          "impulse_version_no",
+          "evaluation_snapshot",
+          "evaluated_at"
+        ],
+        "title": "PriceEvaluationOut",
+        "type": "object"
+      },
+      "PriceOutcomeSummary": {
+        "properties": {
+          "days": {
+            "enum": [
+              7,
+              30
+            ],
+            "title": "Days",
+            "type": "integer"
+          },
+          "down": {
+            "title": "Down",
+            "type": "integer"
+          },
+          "flat": {
+            "title": "Flat",
+            "type": "integer"
+          },
+          "manual_count": {
+            "title": "Manual Count",
+            "type": "integer"
+          },
+          "ratios": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratios"
+          },
+          "sample_count": {
+            "title": "Sample Count",
+            "type": "integer"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          },
+          "up": {
+            "title": "Up",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "sample_count",
+          "up",
+          "down",
+          "flat",
+          "unknown",
+          "ratios",
+          "manual_count"
+        ],
+        "title": "PriceOutcomeSummary",
+        "type": "object"
+      },
       "RelatedContextItem": {
         "properties": {
           "href": {
@@ -4801,6 +6539,69 @@
         "title": "ResearchFeedIndexResponse",
         "type": "object"
       },
+      "ReviewCounts": {
+        "properties": {
+          "abandoned": {
+            "title": "Abandoned",
+            "type": "integer"
+          },
+          "executed": {
+            "title": "Executed",
+            "type": "integer"
+          },
+          "executed_during_cooldown": {
+            "title": "Executed During Cooldown",
+            "type": "integer"
+          },
+          "executed_link_inactive": {
+            "title": "Executed Link Inactive",
+            "type": "integer"
+          },
+          "executed_pending_link": {
+            "title": "Executed Pending Link",
+            "type": "integer"
+          },
+          "late_reviewed": {
+            "title": "Late Reviewed",
+            "type": "integer"
+          },
+          "ratios": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratios"
+          },
+          "reviewed_total": {
+            "title": "Reviewed Total",
+            "type": "integer"
+          },
+          "unreviewed": {
+            "title": "Unreviewed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "abandoned",
+          "executed",
+          "executed_link_inactive",
+          "executed_pending_link",
+          "unreviewed",
+          "late_reviewed",
+          "executed_during_cooldown",
+          "reviewed_total",
+          "ratios"
+        ],
+        "title": "ReviewCounts",
+        "type": "object"
+      },
       "ReviewInboxCounts": {
         "properties": {
           "high_priority": {
@@ -4817,6 +6618,78 @@
           "high_priority"
         ],
         "title": "ReviewInboxCounts",
+        "type": "object"
+      },
+      "SeenPrice-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "enum": [
+              "USD",
+              "HKD",
+              "USDT"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,21}0*$)\\d{0,12}\\.\\d{0,8}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "source": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price",
+          "currency",
+          "source"
+        ],
+        "title": "SeenPrice",
+        "type": "object"
+      },
+      "SeenPrice-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "enum": [
+              "USD",
+              "HKD",
+              "USDT"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "price": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,21}0*$)\\d{0,12}\\.\\d{0,8}0*$)",
+            "title": "Price",
+            "type": "string"
+          },
+          "source": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price",
+          "currency",
+          "source"
+        ],
+        "title": "SeenPrice",
         "type": "object"
       },
       "StrategyCreate": {
@@ -5606,6 +7479,188 @@
           }
         },
         "title": "TradeBatchUpdate",
+        "type": "object"
+      },
+      "TradeCandidateOut": {
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_public_id": {
+            "title": "Account Public Id",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "event_time": {
+            "format": "date-time",
+            "title": "Event Time",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "position_event_public_id": {
+            "title": "Position Event Public Id",
+            "type": "string"
+          },
+          "price": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Price",
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "trading_position_public_id": {
+            "title": "Trading Position Public Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position_event_public_id",
+          "trading_position_public_id",
+          "account_public_id",
+          "account_name",
+          "symbol",
+          "event_type",
+          "event_time",
+          "quantity",
+          "price",
+          "currency"
+        ],
+        "title": "TradeCandidateOut",
+        "type": "object"
+      },
+      "TradeLinkOut": {
+        "properties": {
+          "account_public_id": {
+            "title": "Account Public Id",
+            "type": "string"
+          },
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "event_time": {
+            "format": "date-time",
+            "title": "Event Time",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "inactive_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "REVERSED",
+                  "POSITION_VOID",
+                  "MISSING"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inactive Reason"
+          },
+          "position_event_public_id": {
+            "title": "Position Event Public Id",
+            "type": "string"
+          },
+          "symbol_matches": {
+            "default": true,
+            "title": "Symbol Matches",
+            "type": "boolean"
+          },
+          "trading_position_public_id": {
+            "title": "Trading Position Public Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position_event_public_id",
+          "trading_position_public_id",
+          "account_public_id",
+          "event_type",
+          "event_time",
+          "active"
+        ],
+        "title": "TradeLinkOut",
+        "type": "object"
+      },
+      "TradeRef": {
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_public_id": {
+            "title": "Account Public Id",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "event_time": {
+            "format": "date-time",
+            "title": "Event Time",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "position_event_public_id": {
+            "title": "Position Event Public Id",
+            "type": "string"
+          },
+          "price": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Price",
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "trading_position_public_id": {
+            "title": "Trading Position Public Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position_event_public_id",
+          "trading_position_public_id",
+          "account_public_id",
+          "account_name",
+          "symbol",
+          "event_type",
+          "event_time",
+          "quantity",
+          "price",
+          "currency"
+        ],
+        "title": "TradeRef",
         "type": "object"
       },
       "TradingAccountCreate": {
@@ -7135,6 +9190,663 @@
         ],
         "title": "ValueStatusEnum",
         "type": "string"
+      },
+      "WeekBoundsOut": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "timezone",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "WeekBoundsOut",
+        "type": "object"
+      },
+      "WeeklyCheckCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "improvement": {
+            "$ref": "#/components/schemas/ImprovementChoice"
+          },
+          "mode": {
+            "enum": [
+              "FULL",
+              "QUICK_NO_CHANGE"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "recurring_issue": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Recurring Issue",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          },
+          "went_well": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Went Well",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "mode",
+          "improvement"
+        ],
+        "title": "WeeklyCheckCreate",
+        "type": "object"
+      },
+      "WeeklyCheckDetail": {
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/WeeklyCheckVersionOut"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyCheckVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          },
+          "week": {
+            "$ref": "#/components/schemas/WeekBoundsOut"
+          }
+        },
+        "required": [
+          "public_id",
+          "week",
+          "recorded_at",
+          "current",
+          "versions"
+        ],
+        "title": "WeeklyCheckDetail",
+        "type": "object"
+      },
+      "WeeklyCheckRestore": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "reason"
+        ],
+        "title": "WeeklyCheckRestore",
+        "type": "object"
+      },
+      "WeeklyCheckRevision": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "improvement": {
+            "$ref": "#/components/schemas/ImprovementChoice"
+          },
+          "mode": {
+            "enum": [
+              "FULL",
+              "QUICK_NO_CHANGE"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "recurring_issue": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Recurring Issue",
+            "type": "string"
+          },
+          "went_well": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Went Well",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "mode",
+          "improvement",
+          "reason"
+        ],
+        "title": "WeeklyCheckRevision",
+        "type": "object"
+      },
+      "WeeklyCheckVersionOut": {
+        "properties": {
+          "change_kind": {
+            "enum": [
+              "CREATE",
+              "REVISE",
+              "WITHDRAW",
+              "RESTORE"
+            ],
+            "title": "Change Kind",
+            "type": "string"
+          },
+          "completion_mode": {
+            "enum": [
+              "FULL",
+              "QUICK_NO_CHANGE"
+            ],
+            "title": "Completion Mode",
+            "type": "string"
+          },
+          "improvement_public_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Improvement Public Id"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recurring_issue": {
+            "title": "Recurring Issue",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "COMPLETED",
+              "WITHDRAWN"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary_snapshot": {
+            "additionalProperties": true,
+            "title": "Summary Snapshot",
+            "type": "object"
+          },
+          "version_no": {
+            "title": "Version No",
+            "type": "integer"
+          },
+          "went_well": {
+            "title": "Went Well",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_id",
+          "version_no",
+          "change_kind",
+          "reason",
+          "status",
+          "completion_mode",
+          "went_well",
+          "recurring_issue",
+          "improvement_public_id",
+          "summary_snapshot",
+          "recorded_at"
+        ],
+        "title": "WeeklyCheckVersionOut",
+        "type": "object"
+      },
+      "WeeklyCurrentOut": {
+        "properties": {
+          "active_improvement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImprovementOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeeklyCheckDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finhub_checks": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyFinhubCheckOut"
+            },
+            "title": "Finhub Checks",
+            "type": "array"
+          },
+          "finhub_next_improvements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Finhub Next Improvements",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "impulses_due": {
+            "items": {
+              "$ref": "#/components/schemas/ImpulseSummary"
+            },
+            "title": "Impulses Due",
+            "type": "array"
+          },
+          "impulses_overdue": {
+            "items": {
+              "$ref": "#/components/schemas/ImpulseSummary"
+            },
+            "title": "Impulses Overdue",
+            "type": "array"
+          },
+          "impulses_this_week": {
+            "$ref": "#/components/schemas/WeeklyImpulsesSummaryOut"
+          },
+          "journal_entries": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyJournalEntryOut"
+            },
+            "title": "Journal Entries",
+            "type": "array"
+          },
+          "journal_entries_count": {
+            "title": "Journal Entries Count",
+            "type": "integer"
+          },
+          "latest_snapshots": {
+            "$ref": "#/components/schemas/ValuationOverview"
+          },
+          "open_positions": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyOpenPositionOut"
+            },
+            "title": "Open Positions",
+            "type": "array"
+          },
+          "pending_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyTradeItemOut"
+            },
+            "title": "Pending Reasons",
+            "type": "array"
+          },
+          "quick_eligible": {
+            "$ref": "#/components/schemas/WeeklyQuickEligibilityOut"
+          },
+          "trades": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyTradeItemOut"
+            },
+            "title": "Trades",
+            "type": "array"
+          },
+          "unbooked": {
+            "$ref": "#/components/schemas/WeeklyUnbookedOut"
+          },
+          "week": {
+            "$ref": "#/components/schemas/WeekBoundsOut"
+          }
+        },
+        "required": [
+          "generated_at",
+          "week",
+          "check",
+          "trades",
+          "pending_reasons",
+          "impulses_due",
+          "impulses_overdue",
+          "impulses_this_week",
+          "finhub_checks",
+          "finhub_next_improvements",
+          "journal_entries_count",
+          "journal_entries",
+          "open_positions",
+          "latest_snapshots",
+          "unbooked",
+          "active_improvement",
+          "quick_eligible"
+        ],
+        "title": "WeeklyCurrentOut",
+        "type": "object"
+      },
+      "WeeklyFinhubCheckOut": {
+        "properties": {
+          "brief_date": {
+            "title": "Brief Date",
+            "type": "string"
+          },
+          "brief_id": {
+            "title": "Brief Id",
+            "type": "string"
+          },
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "execution_status": {
+            "title": "Execution Status",
+            "type": "string"
+          },
+          "next_improvement": {
+            "title": "Next Improvement",
+            "type": "string"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "subject_label": {
+            "title": "Subject Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_id",
+          "brief_id",
+          "brief_date",
+          "subject_label",
+          "execution_status",
+          "next_improvement",
+          "checked_at"
+        ],
+        "title": "WeeklyFinhubCheckOut",
+        "type": "object"
+      },
+      "WeeklyHistoryItemOut": {
+        "properties": {
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeeklyCheckDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "boolean"
+          },
+          "week": {
+            "$ref": "#/components/schemas/WeekBoundsOut"
+          }
+        },
+        "required": [
+          "week",
+          "check",
+          "missing"
+        ],
+        "title": "WeeklyHistoryItemOut",
+        "type": "object"
+      },
+      "WeeklyImpulsesSummaryOut": {
+        "properties": {
+          "by_state": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By State",
+            "type": "object"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "by_state"
+        ],
+        "title": "WeeklyImpulsesSummaryOut",
+        "type": "object"
+      },
+      "WeeklyJournalEntryOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "excerpt"
+        ],
+        "title": "WeeklyJournalEntryOut",
+        "type": "object"
+      },
+      "WeeklyOpenPositionOut": {
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_public_id": {
+            "title": "Account Public Id",
+            "type": "string"
+          },
+          "base_currency": {
+            "title": "Base Currency",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "public_id": {
+            "title": "Public Id",
+            "type": "string"
+          },
+          "side": {
+            "title": "Side",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_id",
+          "account_public_id",
+          "account_name",
+          "symbol",
+          "side",
+          "opened_at",
+          "base_currency"
+        ],
+        "title": "WeeklyOpenPositionOut",
+        "type": "object"
+      },
+      "WeeklyQuickEligibilityOut": {
+        "properties": {
+          "blocking_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocking Reasons",
+            "type": "array"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "eligible",
+          "blocking_reasons"
+        ],
+        "title": "WeeklyQuickEligibilityOut",
+        "type": "object"
+      },
+      "WeeklyTradeItemOut": {
+        "properties": {
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_public_id": {
+            "title": "Account Public Id",
+            "type": "string"
+          },
+          "event_time": {
+            "format": "date-time",
+            "title": "Event Time",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "missing_reason": {
+            "title": "Missing Reason",
+            "type": "boolean"
+          },
+          "position_event_public_id": {
+            "title": "Position Event Public Id",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "trading_position_public_id": {
+            "title": "Trading Position Public Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position_event_public_id",
+          "trading_position_public_id",
+          "account_public_id",
+          "account_name",
+          "symbol",
+          "event_type",
+          "event_time",
+          "missing_reason"
+        ],
+        "title": "WeeklyTradeItemOut",
+        "type": "object"
+      },
+      "WeeklyUnbookedOut": {
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "pending_link_count": {
+            "title": "Pending Link Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending_link_count",
+          "note"
+        ],
+        "title": "WeeklyUnbookedOut",
+        "type": "object"
+      },
+      "Withdraw": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version",
+          "reason"
+        ],
+        "title": "Withdraw",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -9781,6 +12493,1532 @@
         "summary": "Get Dashboard Stats",
         "tags": [
           "Dashboard"
+        ]
+      }
+    },
+    "/api/decisions/export": {
+      "get": {
+        "operationId": "get_export_api_decisions_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Export",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/improvements": {
+      "get": {
+        "operationId": "get_improvements_api_decisions_improvements_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImprovementsListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Improvements",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/improvements/{improvement_public_id}/revisions": {
+      "post": {
+        "operationId": "post_improvement_revision_api_decisions_improvements__improvement_public_id__revisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "improvement_public_id",
+            "required": true,
+            "schema": {
+              "title": "Improvement Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImprovementRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImprovementOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Improvement Revision",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/improvements/{improvement_public_id}/withdraw": {
+      "post": {
+        "operationId": "post_improvement_withdraw_api_decisions_improvements__improvement_public_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "improvement_public_id",
+            "required": true,
+            "schema": {
+              "title": "Improvement Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Withdraw"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImprovementOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Improvement Withdraw",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/impulses": {
+      "get": {
+        "operationId": "get_impulses_api_decisions_impulses_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "OPEN",
+                    "COOLING",
+                    "AWAITING_REVIEW",
+                    "ABANDONED",
+                    "EXECUTED",
+                    "EXECUTED_LINK_INACTIVE",
+                    "EXECUTED_PENDING_LINK",
+                    "ARCHIVED_UNREVIEWED",
+                    "WITHDRAWN"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Symbol"
+            }
+          },
+          {
+            "in": "query",
+            "name": "market",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "US",
+                    "HK",
+                    "CRYPTO",
+                    "OTHER"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Market"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ImpulseSummary"
+                  },
+                  "title": "Response Get Impulses Api Decisions Impulses Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Impulses",
+        "tags": [
+          "Decisions"
+        ]
+      },
+      "post": {
+        "operationId": "post_impulse_api_decisions_impulses_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImpulseCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpulseDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Impulse",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/impulses/archive-overdue": {
+      "post": {
+        "operationId": "post_archive_overdue_api_decisions_impulses_archive_overdue_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveOverdue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveOverdueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Archive Overdue",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/impulses/{impulse_public_id}": {
+      "get": {
+        "operationId": "get_impulse_api_decisions_impulses__impulse_public_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "impulse_public_id",
+            "required": true,
+            "schema": {
+              "title": "Impulse Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpulseDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Impulse",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/impulses/{impulse_public_id}/manual-prices": {
+      "post": {
+        "operationId": "post_manual_price_api_decisions_impulses__impulse_public_id__manual_prices_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "impulse_public_id",
+            "required": true,
+            "schema": {
+              "title": "Impulse Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualPriceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualPriceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Manual Price",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/impulses/{impulse_public_id}/reviews": {
+      "post": {
+        "operationId": "post_impulse_review_api_decisions_impulses__impulse_public_id__reviews_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "impulse_public_id",
+            "required": true,
+            "schema": {
+              "title": "Impulse Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImpulseReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpulseDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Impulse Review",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/impulses/{impulse_public_id}/revisions": {
+      "post": {
+        "operationId": "post_impulse_revision_api_decisions_impulses__impulse_public_id__revisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "impulse_public_id",
+            "required": true,
+            "schema": {
+              "title": "Impulse Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImpulseRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpulseDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Impulse Revision",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/impulses/{impulse_public_id}/withdraw": {
+      "post": {
+        "operationId": "post_impulse_withdraw_api_decisions_impulses__impulse_public_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "impulse_public_id",
+            "required": true,
+            "schema": {
+              "title": "Impulse Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Withdraw"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpulseDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Impulse Withdraw",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/manual-prices/{manual_price_public_id}/revisions": {
+      "post": {
+        "operationId": "post_manual_price_revision_api_decisions_manual_prices__manual_price_public_id__revisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "manual_price_public_id",
+            "required": true,
+            "schema": {
+              "title": "Manual Price Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualPriceRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualPriceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Manual Price Revision",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/manual-prices/{manual_price_public_id}/withdraw": {
+      "post": {
+        "operationId": "post_manual_price_withdraw_api_decisions_manual_prices__manual_price_public_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "manual_price_public_id",
+            "required": true,
+            "schema": {
+              "title": "Manual Price Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualPriceWithdraw"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualPriceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Manual Price Withdraw",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/mirror": {
+      "get": {
+        "operationId": "get_mirror_api_decisions_mirror_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "minLength": 1,
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "market",
+            "required": true,
+            "schema": {
+              "enum": [
+                "US",
+                "HK",
+                "CRYPTO",
+                "OTHER"
+              ],
+              "title": "Market",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MirrorOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Mirror",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/trade-candidates": {
+      "get": {
+        "operationId": "get_trade_candidates_api_decisions_trade_candidates_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Symbol"
+            }
+          },
+          {
+            "in": "query",
+            "name": "market",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "US",
+                    "HK",
+                    "CRYPTO",
+                    "OTHER"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Market"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TradeCandidateOut"
+                  },
+                  "title": "Response Get Trade Candidates Api Decisions Trade Candidates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Trade Candidates",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/weekly": {
+      "get": {
+        "operationId": "get_weekly_list_api_decisions_weekly_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 12,
+              "maximum": 52,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WeeklyHistoryItemOut"
+                  },
+                  "title": "Response Get Weekly List Api Decisions Weekly Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Weekly List",
+        "tags": [
+          "Decisions"
+        ]
+      },
+      "post": {
+        "operationId": "post_weekly_check_api_decisions_weekly_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeeklyCheckCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyCheckDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Weekly Check",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/weekly/current": {
+      "get": {
+        "operationId": "get_weekly_current_route_api_decisions_weekly_current_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyCurrentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Weekly Current Route",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/weekly/{weekly_check_public_id}": {
+      "get": {
+        "operationId": "get_weekly_detail_api_decisions_weekly__weekly_check_public_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "weekly_check_public_id",
+            "required": true,
+            "schema": {
+              "title": "Weekly Check Public Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyCheckDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Weekly Detail",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/weekly/{weekly_check_public_id}/restore": {
+      "post": {
+        "operationId": "post_weekly_restore_api_decisions_weekly__weekly_check_public_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "weekly_check_public_id",
+            "required": true,
+            "schema": {
+              "title": "Weekly Check Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeeklyCheckRestore"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyCheckDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Weekly Restore",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/weekly/{weekly_check_public_id}/revisions": {
+      "post": {
+        "operationId": "post_weekly_revision_api_decisions_weekly__weekly_check_public_id__revisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "weekly_check_public_id",
+            "required": true,
+            "schema": {
+              "title": "Weekly Check Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeeklyCheckRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyCheckDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Weekly Revision",
+        "tags": [
+          "Decisions"
+        ]
+      }
+    },
+    "/api/decisions/weekly/{weekly_check_public_id}/withdraw": {
+      "post": {
+        "operationId": "post_weekly_withdraw_api_decisions_weekly__weekly_check_public_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "weekly_check_public_id",
+            "required": true,
+            "schema": {
+              "title": "Weekly Check Public Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Withdraw"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyCheckDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Post Weekly Withdraw",
+        "tags": [
+          "Decisions"
         ]
       }
     },

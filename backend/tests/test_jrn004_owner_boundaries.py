@@ -19,7 +19,14 @@ from models import (
     AssetMaster,
     BatchType,
     DailySummary,
+    DecisionImpulse,
+    DecisionImpulseTradeLink,
+    DecisionImpulseVersion,
+    DecisionManualPrice,
+    DecisionPriceEvaluation,
     ImportSession,
+    ImprovementItem,
+    ImprovementItemVersion,
     JournalEntry,
     Position,
     PositionDirection,
@@ -39,6 +46,8 @@ from models import (
     Transaction,
     TransactionType,
     User,
+    WeeklyCheck,
+    WeeklyCheckVersion,
 )
 from release_profile import ReleaseProfile
 from services.account_ledger_service import (
@@ -819,3 +828,320 @@ class JRN004OwnerBoundaryTests(unittest.TestCase):
         )
         self.assertEqual(self.db.query(PositionResearchLink).count(), 1)
         self.assertEqual(self.db.query(ResearchExecutionCheck).count(), 1)
+
+    def test_decision_records_enforce_owner_boundaries(self):
+        decision_models = (
+            DecisionImpulse,
+            DecisionImpulseVersion,
+            DecisionImpulseTradeLink,
+            DecisionPriceEvaluation,
+            DecisionManualPrice,
+            WeeklyCheck,
+            WeeklyCheckVersion,
+            ImprovementItem,
+            ImprovementItemVersion,
+        )
+
+        def seed_user_decision_graph(user, event, position, account, tag: str):
+            impulse = DecisionImpulse(
+                public_id=f"{tag}-impulse-public-id",
+                user_id=user.id,
+                entry_mode="BACKFILL",
+                occurred_at=datetime(2026, 7, 24, 9, 0, tzinfo=timezone.utc),
+                backfill_reason=f"{tag} secret backfill reason",
+                contrarian_answer="WOULD_NOT_BUY",
+                request_id=f"{tag}-req",
+            )
+            self.db.add(impulse)
+            self.db.flush()
+
+            version = DecisionImpulseVersion(
+                public_id=f"{tag}-impulse-ver-public-id",
+                impulse_id=impulse.id,
+                user_id=user.id,
+                version_no=1,
+                change_kind="CREATE",
+                reason="",
+                symbol="OWNER",
+                market="US",
+                intended_action="BUY",
+                trigger_type="SURGE_CHASE",
+                trigger_note=f"{tag} secret trigger note",
+                intent_note=f"{tag} secret intent note",
+                seen_price=Decimal("10.50000000"),
+                seen_price_currency="USD",
+                seen_price_source=f"{tag} secret source",
+                cooldown_until=datetime(2026, 7, 25, 9, 0, tzinfo=timezone.utc),
+                status="OPEN",
+                request_id=f"{tag}-req",
+            )
+            self.db.add(version)
+            self.db.flush()
+
+            link = DecisionImpulseTradeLink(
+                impulse_version_id=version.id,
+                user_id=user.id,
+                position_event_public_id=event.public_id,
+                trading_position_public_id=position.public_id,
+                account_public_id=account.public_id,
+                event_type_at_link="OPEN",
+                event_time_at_link=datetime(2026, 7, 24, 9, 30, tzinfo=timezone.utc),
+            )
+            evaluation = DecisionPriceEvaluation(
+                public_id=f"{tag}-eval-public-id",
+                user_id=user.id,
+                impulse_id=impulse.id,
+                impulse_version_no=1,
+                kind="BETTER_PRICE",
+                result="TOUCHED",
+                reason_code="",
+                algorithm="touch.v1",
+                evaluation_snapshot={"secret_tag": f"{tag} eval snapshot"},
+                inputs_hash=f"{tag}-hash",
+                job_run_public_id=f"{tag}-job",
+            )
+            self.db.add_all([link, evaluation])
+            self.db.flush()
+
+            manual_price = DecisionManualPrice(
+                public_id=f"{tag}-manual-price-public-id",
+                user_id=user.id,
+                impulse_id=impulse.id,
+                kind="PRICE_OBSERVATION",
+                observed_date=date(2026, 7, 24),
+                price=Decimal("11.25000000"),
+                currency="USD",
+                touch_result=None,
+                evaluation_id=None,
+                source_note=f"{tag} secret manual source",
+                revision_of_id=None,
+                reason="",
+                withdrawn=False,
+                request_id=f"{tag}-req",
+            )
+            weekly = WeeklyCheck(
+                public_id=f"{tag}-weekly-public-id",
+                user_id=user.id,
+                week_start=date(2026, 7, 20),
+                timezone="UTC",
+                starts_at=datetime(2026, 7, 20, 0, 0, tzinfo=timezone.utc),
+                ends_at=datetime(2026, 7, 27, 0, 0, tzinfo=timezone.utc),
+                request_id=f"{tag}-req",
+            )
+            self.db.add_all([manual_price, weekly])
+            self.db.flush()
+
+            improvement = ImprovementItem(
+                public_id=f"{tag}-improvement-public-id",
+                user_id=user.id,
+                origin_weekly_check_id=weekly.id,
+                request_id=f"{tag}-req",
+            )
+            self.db.add(improvement)
+            self.db.flush()
+
+            imp_version = ImprovementItemVersion(
+                improvement_item_id=improvement.id,
+                user_id=user.id,
+                version_no=1,
+                change_kind="CREATE",
+                status="ACTIVE",
+                text=f"{tag} secret improvement text",
+                reason="",
+                superseded_by_id=None,
+                request_id=f"{tag}-req",
+            )
+            weekly_version = WeeklyCheckVersion(
+                weekly_check_id=weekly.id,
+                user_id=user.id,
+                version_no=1,
+                change_kind="CREATE",
+                reason="",
+                status="COMPLETED",
+                completion_mode="FULL",
+                went_well=f"{tag} secret went well",
+                recurring_issue=f"{tag} secret recurring issue",
+                improvement_id=improvement.id,
+                summary_snapshot={"tag": f"{tag} secret snapshot"},
+                request_id=f"{tag}-req",
+            )
+            self.db.add_all([imp_version, weekly_version])
+            self.db.flush()
+            return {
+                "impulse": impulse,
+                "manual_price": manual_price,
+                "evaluation": evaluation,
+                "weekly": weekly,
+                "improvement": improvement,
+                "event": event,
+                "tag": tag,
+            }
+
+        owner_graph = seed_user_decision_graph(
+            self.owner,
+            self.owner_event,
+            self.owner_truth,
+            self.owner_account,
+            "OWNER_DECISION",
+        )
+        foreign_graph = seed_user_decision_graph(
+            self.foreign,
+            self.foreign_event,
+            self.foreign_truth,
+            self.foreign_account,
+            "FOREIGN_DECISION",
+        )
+        self.db.commit()
+        self.db.refresh(self.owner)
+        self.db.refresh(self.foreign)
+
+        counts_before = {model: self.db.query(model).count() for model in decision_models}
+        idempotency_before = self.db.query(IdempotencyKey).count()
+
+        for actor, own_g, target_g in (
+            (self.owner, owner_graph, foreign_graph),
+            (self.foreign, foreign_graph, owner_graph),
+        ):
+            async def override_actor(selected=actor):
+                return selected
+
+            self.app.dependency_overrides[get_current_user] = override_actor
+            t_imp = target_g["impulse"].public_id
+            t_mp = target_g["manual_price"].public_id
+            t_wk = target_g["weekly"].public_id
+            t_impr = target_g["improvement"].public_id
+            t_ev = target_g["event"].public_id
+            own_imp = own_g["impulse"].public_id
+            tag = target_g["tag"]
+
+            probes = (
+                OwnerBoundaryProbe("GET", f"/api/decisions/impulses/{t_imp}"),
+                OwnerBoundaryProbe("GET", f"/api/decisions/impulses/{target_g['impulse'].id}"),
+                OwnerBoundaryProbe(
+                    "POST",
+                    f"/api/decisions/impulses/{t_imp}/revisions",
+                    {"expected_version": 1, "reason": "probe", "symbol": "HACK"},
+                ),
+                OwnerBoundaryProbe(
+                    "POST",
+                    f"/api/decisions/impulses/{t_imp}/reviews",
+                    {"expected_version": 1, "outcome": "ABANDONED"},
+                ),
+                OwnerBoundaryProbe(
+                    "POST",
+                    f"/api/decisions/impulses/{t_imp}/withdraw",
+                    {"expected_version": 1, "reason": "probe"},
+                ),
+                OwnerBoundaryProbe(
+                    "POST",
+                    f"/api/decisions/impulses/{t_imp}/manual-prices",
+                    {
+                        "kind": "PRICE_OBSERVATION",
+                        "observed_date": "2026-07-24",
+                        "price": "12.00",
+                        "currency": "USD",
+                        "source_note": "probe",
+                    },
+                ),
+                OwnerBoundaryProbe(
+                    "POST",
+                    f"/api/decisions/manual-prices/{t_mp}/revisions",
+                    {
+                        "kind": "PRICE_OBSERVATION",
+                        "observed_date": "2026-07-24",
+                        "price": "12.00",
+                        "currency": "USD",
+                        "source_note": "probe",
+                        "reason": "probe",
+                    },
+                ),
+                OwnerBoundaryProbe(
+                    "POST",
+                    f"/api/decisions/manual-prices/{t_mp}/withdraw",
+                    {"reason": "probe"},
+                ),
+                OwnerBoundaryProbe("GET", f"/api/decisions/weekly/{t_wk}"),
+                OwnerBoundaryProbe(
+                    "POST",
+                    f"/api/decisions/weekly/{t_wk}/revisions",
+                    {
+                        "expected_version": 1,
+                        "mode": "FULL",
+                        "went_well": "hack",
+                        "recurring_issue": "hack",
+                        "improvement": {"action": "NONE"},
+                        "reason": "probe",
+                    },
+                ),
+                OwnerBoundaryProbe(
+                    "POST",
+                    f"/api/decisions/weekly/{t_wk}/withdraw",
+                    {"expected_version": 1, "reason": "probe"},
+                ),
+                OwnerBoundaryProbe(
+                    "POST",
+                    f"/api/decisions/weekly/{t_wk}/restore",
+                    {"expected_version": 1, "reason": "probe"},
+                ),
+                OwnerBoundaryProbe(
+                    "POST",
+                    f"/api/decisions/improvements/{t_impr}/revisions",
+                    {"expected_version": 1, "text": "hack", "reason": "probe"},
+                ),
+                OwnerBoundaryProbe(
+                    "POST",
+                    f"/api/decisions/improvements/{t_impr}/withdraw",
+                    {"expected_version": 1, "reason": "probe"},
+                ),
+                OwnerBoundaryProbe(
+                    "POST",
+                    f"/api/decisions/impulses/{own_imp}/reviews",
+                    {
+                        "expected_version": 1,
+                        "outcome": "EXECUTED",
+                        "position_event_public_ids": [t_ev],
+                    },
+                ),
+            )
+            forbidden = (
+                t_imp,
+                t_mp,
+                t_wk,
+                t_impr,
+                t_ev,
+                target_g["evaluation"].public_id,
+                f"{tag} secret backfill reason",
+                f"{tag} secret trigger note",
+                f"{tag} secret intent note",
+                f"{tag} secret manual source",
+                f"{tag} secret improvement text",
+                f"{tag} secret went well",
+                f"{tag} secret recurring issue",
+            )
+            for idx, probe in enumerate(probes):
+                headers = {"Idempotency-Key": f"owner-probe-{actor.public_id}-{idx}"} if probe.method == "POST" else {}
+                response = self.client.request(probe.method, probe.path, json=probe.json, headers=headers)
+                self.assertEqual(response.status_code, 404, f"{probe.method} {probe.path}: {response.text}")
+                for value in forbidden:
+                    self.assertNotIn(value, response.text)
+
+            for list_path in (
+                "/api/decisions/impulses",
+                "/api/decisions/mirror?symbol=OWNER&market=US",
+                "/api/decisions/trade-candidates",
+                "/api/decisions/weekly/current",
+                "/api/decisions/weekly",
+                "/api/decisions/improvements",
+                "/api/decisions/export",
+            ):
+                resp = self.client.get(list_path)
+                self.assertEqual(resp.status_code, 200, f"{list_path}: {resp.text}")
+                for value in forbidden:
+                    self.assertNotIn(value, resp.text)
+
+        self.db.expire_all()
+        self.assertEqual(
+            {model: self.db.query(model).count() for model in decision_models},
+            counts_before,
+        )
+        self.assertEqual(self.db.query(IdempotencyKey).count(), idempotency_before)

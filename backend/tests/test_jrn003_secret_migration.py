@@ -139,5 +139,5 @@ class JRN003SecretMigrationTests(unittest.TestCase):
             )
             self.assertEqual(
                 connection.execute("SELECT version_num FROM alembic_version").fetchone()[0],
-                "g3b4c5d6e7f8",
+                "h4c5d6e7f8a9",
             )
