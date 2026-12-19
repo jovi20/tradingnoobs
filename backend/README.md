@@ -2,17 +2,13 @@
 
 FastAPI 后端，负责认证、账户、交易 truth model、Timeline read model、交易日志异步任务和管理员运维 API。
 
-更新时间：2026-07-25
+更新时间：2026-12-14
 
 ## JOURNAL Beta 边界
 
-当前 Beta 默认关闭 `BROKER_SYNC`、`MARKET`、`AI_INSIGHTS`、`PDF_EXPORT`、`RISK_CARDS` 和 `OPEN_REGISTRATION`。仓库中可能保留相应 router、service、schema 和测试，但代码存在不表示路由已注册或功能可用；这些能力不得出现在 Beta OpenAPI、导航、设置或 job/outbox producer 中。
+完整的 release boundary（哪些 capability 硬关闭、deployment ceiling、invite-only onboarding、IBKR 本地 adapter 状态）唯一维护在 [docs/DEVELOPER_GUIDE.md](../docs/DEVELOPER_GUIDE.md#journal-beta-release-boundary)，本文不复述。
 
-`OPEN_REGISTRATION` 仍为 hard-off，但 invite-only onboarding 是独立的基线能力：管理员通过 `/api/admin/invitations` 创建一次性、限时、随机且仅哈希存储的邀请码，用户通过 `/api/auth/register` 兑换并提交有效 IANA 时区。共享邀请码和无邀请码注册均不可用。
-
-- 普通用户不能保存 Broker、行情或 LLM 凭据。可选能力未来需要平台 secret 时，只能读取受管环境或加密 `IntegrationCredential`。
-- 缺失 `DEPLOYMENT_CAPABILITY_ALLOWLIST` 时 deployment ceiling 为空，数据库 FeatureFlag 不能越过该 ceiling。
-- `IBKR_FLEX_XML_V1` 是 `JRN-013` 至 `JRN-015` 的本地文件 adapter。JRN-013 已有 schema/parser/preview 与 evidence-first API；provider evidence 尚未验证时 `/api/positions/import/ibkr-flex/upload` 在 staging 前返回 `404 FEATURE_DISABLED`。它不访问网络，也不使用 Flex Token 或 Query ID。
+对后端代码的直接含义：optional capability 对应的 router 不注册、job/outbox producer 不启用、普通设置不接受相关凭据，平台 secret 只能进入加密 `IntegrationCredential` 或受管环境。`OPEN_REGISTRATION` 硬关闭，但 invite-only onboarding 是独立的基线能力（`/api/admin/invitations` 签发一次性邀请码，`/api/auth/register` 兑换）。
 
 ## 目录结构
 
@@ -21,8 +17,8 @@ FastAPI 后端，负责认证、账户、交易 truth model、Timeline read mode
 | `main.py` | FastAPI 应用入口，注册中间件和路由。 |
 | `config.py` | 环境变量和运行配置。 |
 | `database.py` | SQLAlchemy engine、session 和 declarative base。 |
-| `models.py` | 当前 SQLAlchemy 模型集中定义处；后续计划拆分。 |
-| `schemas.py` | Pydantic 请求和响应模型。 |
+| `models.py` | SQLAlchemy 模型集中定义处。 |
+| `schemas.py`、`valuation_schemas.py` | 请求和响应模型，账户估值使用独立契约。 |
 | `routers/` | API 路由层。 |
 | `services/` | 业务逻辑、read model 和任务；provider、AI、risk、PDF 等 optional service 代码当前为 `DISABLED / DEFERRED`。 |
 | `services/providers/` | 保留的市场数据 provider adapter；不属于 JOURNAL Beta 运行依赖。 |
@@ -59,7 +55,7 @@ uvicorn main:app --reload --no-access-log
 |------|-----------|------|
 | `DATABASE_URL` | `sqlite:///./tradingnoobs.db` | 本地默认 SQLite；部署建议 PostgreSQL。 |
 | `SECRET_KEY` | `your-super-secret-key-change-in-production` | JWT 签名密钥，生产环境必须替换。 |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | access token 有效期。 |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `43200` / `30` | 单位为分钟。代码默认 43200，复制 `.env.example` 后为 30。 |
 | `CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | 允许访问 API 的前端来源。 |
 | `UPLOAD_DIR` | `./uploads` | 上传目录。 |
 | `MAX_UPLOAD_SIZE` | `10485760` | 上传大小限制，单位 byte。 |
@@ -82,13 +78,7 @@ alembic -c backend/alembic.ini upgrade head
 
 ## 测试
 
-从仓库根目录运行与 CI 相同的完整门禁：
-
-```bash
-backend/venv/bin/python scripts/run_journal_baseline_gate.py
-```
-
-只运行后端测试：
+与 CI 相同的完整统一 gate 及全部验证命令见根 [README.md](../README.md#验证命令)。只运行后端测试：
 
 ```bash
 PYTHONPATH=backend backend/venv/bin/python -m pytest backend/tests -q

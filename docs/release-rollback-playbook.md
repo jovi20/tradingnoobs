@@ -1,25 +1,19 @@
 # Release And Rollback Playbook
 
-> **范围说明（2026-07-17）**：只有下面的 JRN-000/JRN-001 rollback addendum 属于当前收口边界；其余 P11-P18 内容是 `SUPERSEDED` 历史记录，不能作为当前交易日志 Beta 的启用或凭据配置 runbook。当前唯一 active plan 是 [2026-07-16 trading-journal plan](./superpowers/plans/2026-07-16-dev-trading-journal-development-plan.md)。
+> JRN 补充说明只适用于对应版本。下方 P11–P18 正文为 `SUPERSEDED` 历史记录。执行前核对实际迁移版本、[当前能力边界](./DEVELOPER_GUIDE.md#journal-beta-release-boundary)及待保留的数据。快照表降级会丢失记录，见[估值迁移说明](./DEVELOPER_GUIDE.md#52-手动账户净资产快照pj-002)。
 
-当前 addendum 更新：2026-07-17
-历史正文更新时间：2026-06-11
-当前执行分支：`dev`
-
-## JRN-000/JRN-001 Current Rollback Addendum
-
-当前状态：`JRN-000 COMPLETE`；`JRN-001 FINAL_VERIFICATION_REVIEW`。JRN-001 尚未完成，也不表示 Beta 已可发布。
+## JRN 回滚注意事项
 
 - JRN-000 已固定 Alembic baseline head `9cad10111213`。JRN-001 不新增 Alembic revision，因此回退 JRN-001 不执行 schema downgrade，也不能改写 JRN-000 migration chain。
 - 回退前先让 `DEPLOYMENT_CAPABILITY_ALLOWLIST` 保持为空，并保持 Broker network sync、Market、AI/Insights、PDF、risk cards 和 open registration 全部 hard-off。runtime flag 不能作为扩大 ceiling 的回退手段。
 - JRN-001 的机器合同 `backend/app_config/journal_beta_v1.json`、严格 loader、ADR、frontend generator 与 `frontend/lib/generated/release-contract.ts` 必须锁步回退；不得只回退生成文件或只回退后端合同。
-- 回退 JRN-011 时必须成组关闭 template、upload、session read 和 `/positions/import` UI，并恢复 confirm-only 之外的完整 deny-only boundary；不得把路由切回 legacy in-memory Import handler。正常 JRN-011 状态只开放持久 preview，confirm 继续 hard-off。
+- 若从 JRN-012 回退到 JRN-011，需同步关闭确认接口和按钮，保留已入账事实与幂等记录。若退回 JRN-011 之前，还需关闭模板、上传、会话读取和导入页面。任何版本均不得恢复旧内存导入处理器。
 - 回退 JRN-001 不得恢复普通 `/api/positions` 路由上的 `X-Migration-Fallback` 信任式绕过，也不得恢复 `?migrationFallback=1` 前端入口。legacy review、position hard delete 与 batch create/edit/delete 在普通产品面保持 fail-closed；真正的迁移 mutation 必须等待受审计的 admin/CLI namespace，不能以客户端自报 header 代替。
 - 回退 JRN-001 不得恢复 `GET /api/positions/{id}/truth-lifecycle` 的惰性 legacy backfill。缺少 truth 时读取保持 not-found 和零 flush/commit；任何 explicit sync 在写入 asset、event 或 ledger 前都必须复验 legacy Position、TradingPosition 与 TradingAccount 的 owner/account 一致性。
 - capability router/secret/job/outbox 与 journal-only UI/API DTO 也必须按 scoped checkpoint 边界成组回退，避免出现 API、OpenAPI、前端和 producer 半开状态。
 - 回退后至少重跑：已知 optional path 的 `404 FEATURE_DISABLED`、未知 path 普通 404、JOURNAL Beta OpenAPI 不包含 optional route/DTO、Admin 与普通 settings secret 写入拒绝、Market/optional job 不领取且零新增 job/outbox side effect，以及 frontend navigation/settings/dashboard/timeline/lifecycle hard-off smoke。
 - 工作树中 deployment workflow、migration/start/backup 脚本的用户处置不属于 JRN-001 checkpoint，不能在回退记录中宣称为 JRN-001 成果或随 JRN-001 自动还原。
-- `IBKR_FLEX_XML_V1` 的重复、重叠、增量确认和 correction replay 只在 JRN-013 至 JRN-015 实现；JRN-001 回退只处理冻结合同与 capability boundary，不回退尚不存在的 Import 实现。
+- `IBKR_FLEX_XML_V1` 的重复、重叠、增量确认和 correction replay 只在 JRN-013 至 JRN-015 实现；回退 JRN-001 的合同与能力配置时，须单独评估后续导入会话、来源记录和已确认交易。
 
 ---
 

@@ -37,7 +37,7 @@ Both adapters use a 10 MiB file limit, 5,000 rows/executions, a 24-hour preview 
 
 Account trade source state is `CLEAN / MANUAL / SOURCE_BOUND`. Source health is an orthogonal `NOT_APPLICABLE / HEALTHY / RECONCILIATION_REQUIRED / SOURCE_DIVERGED` projection whose persistent truth belongs to the source binding. Source completeness is `CURRENT / PENDING_IMPORT`. The complete ImportSession state graph and legal transitions are frozen in the machine contract; later tasks implement those models without renaming the states.
 
-This ADR freezes names, limits, retention, identity, and source states. JRN-011/012 implement the generic template, persistent owner-bound upload/preview sessions, TTL, cleanup, preview selection UI, and one-time canonical confirm; the unsafe in-memory handler remains unregistered. Preview cannot write financial facts. Generic non-noop confirm accepts only an eligible CLEAN account, atomically transitions it to MANUAL, and is permanently idempotent. The source-bound IBKR parser and binding are implemented in JRN-013, incremental confirmation in JRN-014, and reconciliation in JRN-015.
+This ADR freezes names, limits, retention, identity, and source states. JRN-011/012 implement the generic template, persistent owner-bound upload/preview sessions, TTL, cleanup, preview selection UI, and one-time canonical confirm; the unsafe in-memory handler remains unregistered. Preview cannot write financial facts. Generic non-noop confirm accepts only an eligible CLEAN account, atomically transitions it to MANUAL, and is permanently idempotent. JRN-013 covers the source-bound IBKR parser and binding design. Incremental confirmation (JRN-014) and reconciliation (JRN-015) remain deferred. See the [release boundary](../DEVELOPER_GUIDE.md#journal-beta-release-boundary) for actual availability.
 
 ## Capability Ceiling
 
@@ -51,7 +51,9 @@ effective_enabled = deployment_allowlist AND runtime_rollout_flag
 
 A missing, expired, malformed, or unreadable flag is disabled. Admin cannot enable a capability outside the ceiling. Expanding the deployment allowlist is a release change requiring staging and manual approval.
 
-## Deferred Implementation
+## Original implementation assignments
+
+These IDs identify the work defined in July. The [checkpoint index](../superpowers/plans/README.md) records the evidence for completed work.
 
 - JRN-003 owns invitation records, authentication rate limits, and plaintext secret removal migrations.
 - JRN-005/006 own posting vectors and the append-only ledger implementation.

@@ -1,5 +1,7 @@
 # 项目文件与结构审查整理
 
+> 2026-07-06 历史审查。下文的目录、脚本和 CI 状态只反映当时的工作树。当前入口见[文档索引](./README.md)。
+
 审查日期：2026-07-06
 当前分支：`dev`
 当前 HEAD：`b9d564d docs: add vps dev parallel deployment guide`

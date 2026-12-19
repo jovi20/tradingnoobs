@@ -1,14 +1,10 @@
 # 已完成阶段计划归档
 
-更新时间：2026-07-16
+2026-12-14 更新阅读入口
 
 本目录保存已完成或已收口的 P0-P19 阶段计划、checkpoint 和执行记录。它们用于追溯历史，不再代表当前 active lane。
 
-当前后续计划请看：
-
-- [../../../project-summary-and-roadmap.md](../../../project-summary-and-roadmap.md)
-- [../../../TODO.md](../../../TODO.md)
-- [../2026-07-16-dev-trading-journal-development-plan.md](../2026-07-16-dev-trading-journal-development-plan.md)
+[当前任务](../../../TODO.md)与[计划索引](../README.md)维护后续安排。归档中的工具要求、提交命令、数据可丢弃假设和旧迁移 header 均已失效。
 
 ## 归档索引
 
@@ -26,8 +22,8 @@
 | [2026-06-10-dev-p9e-react19-strict-lint-cleanup-plan.md](./2026-06-10-dev-p9e-react19-strict-lint-cleanup-plan.md) | Archived | React 19 strict lint 清理记录。 |
 | [2026-06-10-dev-p9f-zero-lint-warning-cleanup-plan.md](./2026-06-10-dev-p9f-zero-lint-warning-cleanup-plan.md) | Archived | 前端 lint 0 warning 收尾记录。 |
 | [2026-06-10-dev-p10-progress-next-plan.md](./2026-06-10-dev-p10-progress-next-plan.md) | Archived | P10 progress/next 旧路线图，已由当前 roadmap 取代。 |
-| [2026-06-10-dev-p10-legacy-cutover-inventory.md](./2026-06-10-dev-p10-legacy-cutover-inventory.md) | Archived supporting inventory | legacy/truth 边界历史清单；当前任务以 active journal plan 为准。 |
-| [2026-06-10-dev-p10-model-modularization-plan.md](./2026-06-10-dev-p10-model-modularization-plan.md) | Archived deferred reference | `backend/models.py` 拆分策略；当前 release 明确延期。 |
+| [2026-06-10-dev-p10-legacy-cutover-inventory.md](./2026-06-10-dev-p10-legacy-cutover-inventory.md) | Archived supporting inventory | legacy/truth 边界历史清单。 |
+| [2026-06-10-dev-p10-model-modularization-plan.md](./2026-06-10-dev-p10-model-modularization-plan.md) | Archived deferred reference | 当时评估的模型拆分策略。 |
 | [2026-06-10-dev-p11-truth-hard-cutover-plan.md](./2026-06-10-dev-p11-truth-hard-cutover-plan.md) | Archived | P11 truth hard cutover 执行记录。 |
 | [2026-06-10-dev-p12-platform-contract-hardening-plan.md](./2026-06-10-dev-p12-platform-contract-hardening-plan.md) | Archived | P12 contract hardening 执行记录。 |
 | [2026-06-11-dev-p12b-observability-error-contract-plan.md](./2026-06-11-dev-p12b-observability-error-contract-plan.md) | Archived | P12B observability/error contract 执行记录。 |

@@ -1,5 +1,7 @@
 # Trading Noobs 平台底座 Implementation Plan（v1）
 
+> **历史设计**　以下为 2026 年平台阶段的目标和假设。旧版容量、选型和切换策略不构成个人版要求，也不授权丢弃试运行数据。现行依据见[开发指南](../../DEVELOPER_GUIDE.md#6-数据模型边界)和[任务清单](../../TODO.md)。
+
 > 基于补齐后的平台底座 spec v1.1，按“先地基、后能力；先真相、后分析；先一致性、后体验”的顺序拆成可执行工作流。
 > 当前默认前提：环境仍处于 pre-production，可直接 hard cutover，不为试运行数据或旧 `Position / TradeBatch` 契约保留兼容层。
 

@@ -1,6 +1,6 @@
 # 市场数据接入附录
 
-> **Release 边界（2026-07-17）**：本文是已延期 Market capability 的内部实现附录，不代表交易日志 Beta 已开放行情能力。Beta 部署的 allowlist 为空，不导入或注册真实 Market handler，不要求 provider secret；已知 Market API 返回 `404 FEATURE_DISABLED`，worker 不领取 Market job。只有通过 active plan 中的重新启用门后，下述实现细节才可成为用户可用能力。
+> **Release 边界（2026-07-17）**：本文是已延期 Market capability 的内部实现附录，不代表交易日志 Beta 已开放行情能力。Beta 部署的 allowlist 为空，不导入或注册真实 Market handler，不要求 provider secret；已知 Market API 返回 `404 FEATURE_DISABLED`，worker 不领取 Market job。启用条件见[开发指南](./DEVELOPER_GUIDE.md#journal-beta-release-boundary)。
 
 本文档只描述当前仓库中的真实实现，对应 `backend/services/market_data_service.py`、`backend/services/market_data_orchestrator.py`、`backend/services/provider_router.py` 与 `backend/services/providers/*`。
 
@@ -12,12 +12,18 @@
 
 统一入口：
 - `backend/services/market_data_service.py`：对旧调用方保留 facade，`get_quote()` 仍返回包含 `c / pc / h / l / o` 的 legacy quote dict。
-- `backend/services/provider_router.py`：负责 provider routing，按 symbol / exchange / market / core_type 生成确定性 provider 顺序。
-- `backend/services/market_data_orchestrator.py`：负责 provider fallback、60 秒 quote cache、freshness/degradation metadata 与 structured logs。
+- `backend/services/market_provider_registry.py`：声明 provider 的市场、能力、优先级与凭证要求。
+- `backend/services/provider_router.py`：按 symbol / exchange / market / core_type 和 capability 生成确定性候选顺序。
+- `backend/services/market_data_orchestrator.py`：负责报价和日线 provider fallback、60 秒 quote cache、freshness/degradation metadata 与 structured logs。
+- `backend/services/market_data_repository.py`：负责 provider symbol、最后可靠报价、日线和覆盖水位的持久化。
+- `backend/services/market_data_job_service.py`：通过现有 `JobDefinition / JobRun` 排队报价刷新和日线回填。
 
 主要职责：
 - 根据代码模式或资产元数据选择 provider
 - 做 60 秒级行情缓存，并在 cache hit 时标记 `freshness=CACHED`
+- 持久化每个 asset/provider 的最后可靠报价，外部源全失败时以 `freshness=STALE` 返回
+- 持久化日线并维护 provider 级覆盖水位
+- 首次可靠报价后幂等排队最近一年的日线预热
 - 提供 symbol 校验、报价查询、历史价格查询
 - 辅助写入或补全 `AssetMetadata`
 
@@ -180,13 +186,14 @@ YFinance 在当前项目中是回退 provider，不是统一主数据源。
 
 | 配置项 | 来源 | 作用 |
 |--------|------|------|
-| `finnhub_api_key` | `SystemSetting` | 美股报价与部分市场日历 |
+| `finnhub_api_key` | active `IntegrationCredential` → `PlatformSetting/SystemSetting` → 环境变量 | 美股报价与部分市场日历 |
 | `llm_api_url` | `SystemSetting` / 环境变量 | 资产元数据富分类 |
 | `llm_api_key` | `SystemSetting` / 环境变量 | 资产元数据富分类 |
 | `llm_model` | `SystemSetting` / 环境变量 | 资产元数据富分类 |
 
 说明：
-- 用户设置中的 `finnhub_api_key` 存在，但当前行情主服务读取的是系统设置。
+- 用户设置不接受 `finnhub_api_key`。保留的行情服务通过平台级集成凭据或受管环境读取配置。
+- Finnhub 未配置时会在 Registry 候选阶段被排除，美股直接使用 YFinance，不会仅因“未配置可选来源”而标记降级。
 - LLM 配置不参与行情报价本身，只参与资产元数据补全。
 
 ---
@@ -196,6 +203,8 @@ YFinance 在当前项目中是回退 provider，不是统一主数据源。
 ### 5.1 缓存
 
 - `market_data_orchestrator` 报价缓存：60 秒，返回 `freshness=CACHED`
+- `latest_market_quotes`：每个 asset/provider 一行 Last Known Good Quote，不保存无限 tick 历史
+- 外部 provider 全失败时，最近可靠报价以 `freshness=STALE`、`degraded=true` 返回，并包含 `storage:latest_market_quotes` 来源引用
 - `MarketDataService._quote_cache` 仍保留给旧 helper 使用，新增 quote facade 已转向 orchestrator
 - AKShare 批量基金数据缓存：当前实现为小时级内存缓存
 
@@ -208,6 +217,21 @@ YFinance 在当前项目中是回退 provider，不是统一主数据源。
 | 美股 | Finnhub 或 YFinance |
 | 其他兜底 | YFinance |
 
+日线成功抓取后会 upsert 到 `price_bars_daily`，唯一维度为 asset、交易日、provider 与 adjustment mode；`market_data_watermarks` 保存已覆盖的首尾交易日和最近成功时间。
+
+缓存短路不是只看水位首尾：
+- 美股会按本地 NYSE 常规交易日校验请求区间，Crypto 会按自然日校验；发现中间或尾部缺 bar 时会重新请求 provider 并补齐。
+- A 股与港股缺少无需联网即可信任的本地交易日历，因此当前采用 live-first，外部源失败时再使用已持久化日线兜底，避免把节假日或数据缺口猜成完整覆盖。
+
+### 5.3 后台任务
+
+- `market.quote.refresh`：刷新并持久化单个标的最后报价
+- `market.daily_backfill`：回填指定日期范围的日线并更新水位
+- 两类任务使用 `market` 队列、确定性幂等键、业务锁和现有重试机制
+- worker 使用原子条件更新领取任务，PostgreSQL 额外使用 `FOR UPDATE SKIP LOCKED`；handler 写入在 SAVEPOINT 中执行，失败后仍能可靠记录重试或最终失败
+- 本地 `start.sh` 默认每 5 秒消费一批 market jobs；可通过 `--no-market-worker` 关闭
+- 本地 worker 连续发生 3 次进程级故障时，启动脚本会明确失败并停止其余本地服务
+
 ---
 
 ## 6. 限制与已知行为
@@ -215,7 +239,9 @@ YFinance 在当前项目中是回退 provider，不是统一主数据源。
 - 当前 symbol 检测是规则优先，不保证所有边缘代码都能被正确分类。
 - 当前 provider 选择有“启发式”特征，尤其是基金和外汇。
 - `AssetMetadata` 是补全层，不是严格的权威静态主数据表。
-- 行情缓存目前是进程内缓存，重启后丢失。
+- 60 秒快速缓存仍是进程内缓存，但最后可靠报价和日线已经持久化。
+- 当前不保存全量报价快照或分钟线；`latest_market_quotes` 只保存最后一条可靠报价。
+- 当前 Coverage 仍是精简水位，不做交易日级缺口表；请求读取时另做可验证市场的 session 连续性检查。
 - 失败时 UI 可看到简化错误信息，底层原始错误主要用于调试。
 
 ---

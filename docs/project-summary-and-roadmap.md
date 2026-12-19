@@ -1,76 +1,50 @@
-# Trading Noobs 项目描述与后续计划
+# Trading Noobs 产品方向
 
-更新时间：2026-07-25
-当前分支：`dev`
-当前状态：`TRADING_JOURNAL_HARDENING_ACTIVE / NOT_READY_FOR_PRODUCTION`
+2026-12-14 根据项目历史与个人版计划整理，2026-12-17 按本人实际交易习惯调整，2026-12-18 按三方评审修订，同日补充决策日志的价格证据口径
 
-Trading Noobs 是一个交易记录、复盘、风控和分析系统。它面向主动交易用户，核心目标是把交易从“流水记录”提升为可复盘、可审计、可导出、可追踪风险的决策工作台。
+**让自己能持续记录真实交易和看法，看清当时的判断与实际执行有什么差距，把复盘变成下一次可以检验的改进。** 多账户资产总览提供核对依据，盈亏描述结果。判断有没有按计划执行，还要看当时留下的理由和之后的操作。
 
-当前实施唯一以 [Trading Journal Launch-Safe Development Plan](./superpowers/plans/2026-07-16-dev-trading-journal-development-plan.md) 为 active plan；完整 gap 文档只作为审计基线和风险登记册。
+项目最初的精神参照是芒格：避免愚蠢比追求聪明更重要，大部分时间不需要行动，行动前用清单和逆向思考检查自己。初版的“芒格理论评价”周报和买入前清单就是这一思路的起点。
 
-## 项目定位
+## 本人的实际情况
 
-当前系统采用前后端分离架构：
+| 事实 | 对产品的含义 |
+|---|---|
+| 以美股为主，少量 BTC 与 USDT，港股一两笔，期权仅一笔 | 现有 USD 记账范围已覆盖绝大多数成交。新资产记账按实际出现再做，不阻塞复盘 |
+| 交易频次低 | 抄录负担不是主要问题；只复盘成交攒不出足够样本，需要把看法、冲动和不交易的决定也纳入复盘 |
+| 没有形成完整的交易心智，FOMO 与摆烂交替，有段时间不关注市场 | 需要的是低强度但持续的节律，以及在冲动当下看到过去的自己，而不是更多统计 |
+| 最常见的 FOMO 触发是看到行情暴涨 | 冲动入口要在手机上最快，并在那一刻展示本人此前的预案、看法和类似冲动的结果 |
+| 线上部署于 `tn.101465.xyz`，存有真实数据 | 新功能先在隔离环境验证迁移与恢复，上线前备份，路由同步 Cloudflare 白名单 |
 
-| 层级 | 当前实现 |
-|------|----------|
-| 前端 | Next.js 16、React 19、TypeScript、Tailwind CSS、React Query。 |
-| 后端 | FastAPI、SQLAlchemy、Pydantic、Alembic。 |
-| 数据库 | 本地默认 SQLite，部署默认 PostgreSQL。 |
-| 图表 | 内部 SVG renderer，使用稳定 `chart.v1` schema。 |
-| 部署 | Docker Compose + Caddy；支持 main/dev 在同一台 VPS 上并行部署。 |
-| 可观测性 | request id、响应耗时、统一错误 envelope、结构化日志 helper。 |
+## 一次决策怎样产生价值
 
-## 当前产品形态
+| 使用时刻 | 打开日志要能回答的问题 | 对产品的要求 |
+|---|---|---|
+| 看到暴涨想追 | 如果今天没涨，我还会买吗？上次类似冲动后来怎样？ | 先问这一句，可以直接选择等待。三十秒记下冲动，进入冷静期；同时只展示已有的预案、看法和过往冲动记录，没有数据时不编造。 |
+| 形成看法 | 我判断什么、多大把握、什么情况说明我错了？ | 看法带时间戳和到期日，可来自本人或 Finhub 报告（Finhub 是本人的研究仓库，不是 TN 旧行情商 Finnhub）；与成交分开评价。 |
+| 刚成交 | 哪个账户、什么标的、做了什么、花了多少费用？ | 先记必要事实，理由可补。缺少行情或历史记录也能开始。 |
+| 看账户 | 各平台在什么时间、按什么币种报了多少净资产？ | 按原币核对，明确缺失账户和过期数据，分清交易盈亏、资金流和资产变化。 |
+| 回看操作 | 我当时为什么做，什么情况下应退出，后来怎么做的？ | 把计划、实际成交、纠错和结果放在同一笔记录里。保留原始依据，避免事后用盈亏倒推决策质量。 |
+| 每周检查 | 本周没交易也算数吗？哪件事值得重复，下周要改什么？ | 零成交也能完成：回看到期看法、冷静期中的冲动和已记录的持仓与账户快照；活跃预案是否到价按日线证据标记，日线不完整时显示未知，本人确认作为修订追加。只保留一条活跃改进项，断更后只处理当周。 |
 
-| 模块 | 当前状态 |
-|------|----------|
-| Timeline / Review Inbox | 默认首页和主要工作台；交易/复盘主链保留，风险卡在 Beta 默认关闭。 |
-| Lifecycle Detail | 单笔交易生命周期详情；事件、证据和纠错保留，AI sidecar 在 Beta 默认关闭。 |
-| Dashboard | 宏观视图代码切片已存在；Beta 只启用可对账的基础指标，风险卡默认关闭。 |
-| Positions | 已有 truth bridge 和部分 truth event 写入；普通 OPEN 仍是 legacy-first create-and-sync，待 `JRN-007/008` 收敛。 |
-| Insights / AI | 代码切片存在；Beta 标记为 `DEFERRED_BY_SCOPE` 并默认关闭。 |
-| Market Data | last-known quote 与日线代码切片存在；交易日志 Beta 的按需和自动行情全部标为 `DEFERRED_BY_SCOPE`。 |
-| Admin Operations | Beta 只保留用户支持、jobs 与必要 ops；不扩完整 Admin route family。 |
-| Reporting / Import | 通用一次性 bootstrap 与 `IBKR_FLEX_XML_V1` source-bound 文件增量 Import 是 active plan 后续核心任务；IBKR 重复、重叠和增量确认只在 `JRN-013` 至 `JRN-015` 实现，当前尚未开放。在线 Broker Sync 与 PDF 默认关闭。 |
+守纪、判断对错和价格结果分开记录。例如，一笔盈利交易也可能违反了自己的退出计划；一次没有追入的暴涨值得记录，但不自动算作正确，复核前单列为未复核。
 
-## 历史阶段切片
+## 先解决什么
 
-P0-P19 阶段计划已经归档，详见 [superpowers/plans/archive/README.md](./superpowers/plans/archive/README.md)。归档只表示对应切片收口，不表示产品能力、数据正确性或生产闭环全部完成。
+1. **让复盘不依赖成交。** 决策日志分两刀交付。第一刀是带逆向一问的冲动记录、24 小时冷静期、只读镜像和零成交周检，并附可单独验收的日线价格证据；第二刀再加看法、行动预案、冲动转看法和改进项的完整状态。它们是独立的决策记录，只追加修订，不写交易账本。
+2. **让记录可核对、可带走。** 现有交易、快照、笔记与新的决策记录都要能导出和恢复。新资产记账按实际出现的成交逐类验收；漏记一旦影响真实平仓或对账，记账任务可以插队。
+3. **把芒格式检查放到行动之前。** 逆向一问已前移到冲动入口。正式试用有反馈后，再加不打断提交的买入前清单和偏离记录。失误标签和芒格视角的 AI 复盘为可选项，需要行为证据再推进。AI 只解释本人记录，不做预测。
+4. **根据使用反馈决定后续投入。** 现有功能现在就开始非正式使用。第一刀上线、导出和恢复验证通过后，再做为期两周的正式试用。衡量指标看回归后当周是否完成周检、追涨成交中没有先记冲动的占比、同类冲动再次出现时行为是否改变，而不是记录了多少笔交易。
 
-关键完成点：
+期权和加密虽然少，却是大亏的高发区；没有期初持仓时，周检也看不到存量仓位。因此周检展示已记录的未平仓持仓和最新账户快照，并标明未入账的部分。
 
-- P8-P9F：Next 16 / React 19 升级、Timeline-first 前端、Dashboard/Lifecycle 工作台、chart schema/freshness 包装、strict lint。
-- P10-P12B：truth/legacy 边界盘点、P11 truth hard cutover、OpenAPI/legacy DTO 边界、request observability、统一错误契约、rollback playbook。
-- P13-P18：风险提醒、报告导出、AI 分析、市场数据平台、管理员运维、内部 SVG 图表 renderer。
-- P19：曾形成一组本地 release evidence；该历史 `READY_FOR_STAGING_ONLY` 已被后续全量 gap 审计取代。
+不扩展通用行情能力，`MARKET` 总开关继续关闭。决策记录所需的价格由一个默认关闭的独立窄能力提供：只为本人冲动、活跃预案和看法涉及的标的回填日线开高低收，不提供实时报价，不进入持仓盈亏、账本、净资产快照和时间线金额。日线触及触发价可标“已触及”，日线不完整时显示未知；手动填价保留为兜底，价格部分滞后不阻塞冲动记录和周检。暴涨仍由本人触发记录；以后如需提醒，优先评估由 Finhub 在报告中标出观察清单的大幅波动，但不把 TN 的冲动或观察标的写进 Finhub。
 
-## 当前风险与约束
+[个人版计划](./superpowers/plans/2026-11-11-personal-trading-journal-plan.md)定义范围和验收目标。[任务清单](./TODO.md)记录完成情况，[开发指南](./DEVELOPER_GUIDE.md#journal-beta-release-boundary)说明现在能用什么。
 
-| 风险 | 说明 | 当前策略 |
-|------|------|----------|
-| JRN-002 至 004 尚未关闭 | `JRN-000/001` 已完成；JRN-002 checkpoint `876cda7` 已在无缓存依赖的精确 SHA 环境通过本地统一 gate 与评审，但尚无远端 CI/required-check 证据。Invite-only auth 与完整 tenant matrix 仍待实现。 | 先取得并归档 JRN-002 远端 CI 证据；JRN-003 完成后收口 JRN-004，三项完成前不进入 M1 会计实现。 |
-| 交易日志仍有发布阻断 | 导入、账务、现金硬删除、凭据、双写和恢复证据尚未闭环。 | 只执行当前 trading-journal active plan，完成后再进入 invite-only Beta 决策。 |
-| legacy 路径仍存在 | `Position / TradeBatch / Transaction / AssetMetadata / DailySnapshot` 仍被部分迁移兼容读取、Dashboard 和账户流水路径引用；JRN-011/012 generic import 不调用未注册 historical Import parser，而是通过 canonical writer replay。 | 先隔离和标记边界，再逐步删除。 |
-| `backend/models.py` 仍集中 | 模型还没有物理拆分。 | `DEFERRED_BY_SCOPE`；等会计和 truth/legacy 语义稳定后再评估。 |
-| 前端 raw legacy DTO 仍有 allowlist | 部分页面还使用 legacy DTO 作为 migration/support 或 bridge。 | 新页面不继续扩张 raw DTO；逐步迁到 read-model adapter/generated contracts。 |
-| Staging 还未实际部署验证 | 历史 P19 本地证据不能证明真实 PostgreSQL/backup。 | 先完成 M0-M2；真实 staging 是 `JRN-021`。 |
-| 主应用 mandatory CI 待远端证据 | JRN-002 checkpoint `876cda7` 已新增 hash lock、OpenAPI snapshot、PostgreSQL 16 migration/integration gate、secret boundary 和独立 workflow；本地精确 SHA 已通过，远端 workflow 尚未运行。 | 对 `876cda7` 运行远端 CI、确认 required-check 配置并归档 artifact 后关闭 JRN-002。 |
+## 历史决策的适用范围
 
-## 后续路线图
-
-1. `WIP_BASELINE`：`JRN-000` 已完成，当前 checkpoint 固定 `9cad10111213` migration baseline 和 optional-code disposition。
-2. `SAFE_BASELINE`：JRN-001 已完成；由 JRN-002 至 JRN-004 继续建立 PostgreSQL CI、invite-only auth 和租户/安全边界。
-3. `DATA_SAFE`：完成单币种会计、canonical 单事务写入、不可变现金/交易纠错、通用 bootstrap 和 source-bound 重叠增量 Import。
-4. `JOURNAL_COMPLETE`：让 derived view 达到 freshness/recovery 结果门，统一 Timeline/Lifecycle/realized Dashboard，并交付 canonical 数据导出；worker 只可作为非权威加速器。
-5. `BETA_READY`：完成生产 migration gate、PostgreSQL backup/restore、真实 staging 和浏览器主链验收。
-6. 在线 Broker Sync、Market Data、风险、AI 和 PDF 作为独立 optional train，在各自启用门通过后再开放；在线 Broker 未来复用已验证的 source binding/canonical confirm。
-
-## 不做事项
-
-- 不把已完成 P0-P19 计划继续当作 active lane。
-- 不在交易日志 active plan 和真实 staging 通过前宣布 production ready。
-- 不直接删除 legacy 模型或 API，除非 replacement、migration、rollback 都明确。
-- 不继续扩大 `frontend/lib/api.ts` 的 raw DTO 责任。
-- 不用未来量化、Redis、多 schema 或模型拆分扩大当前发布范围。
-- 不把历史计划文件从 archive 中删除；它们仍是决策证据。
+- 初版（2026-01-31，`201d25a`）已经把交易、决策心理、买入前清单、复盘和芒格理论评价放在一起。[4 月体验设计](./superpowers/specs/2026-04-07-frontend-experience-redesign-design.md#42-核心用户承诺)进一步强调决策质量和下一步行动。
+- [4 月平台设计](./superpowers/specs/2026-04-06-platform-foundation-design.md)按托管千人产品规划。[6 月阶段记录](./superpowers/plans/archive/README.md)保留演进证据。容量假设、技术选型和当年的上线清单不决定个人版先做什么。
+- [7 月邀请制计划](./superpowers/plans/2026-07-16-dev-trading-journal-development-plan.md)留下可核对的账本、用户隔离和导入保护。[11 月个人版计划](./superpowers/plans/2026-11-11-personal-trading-journal-plan.md)把日常使用放在对外发布之前。对外开放仍需单独验证和批准。
+- 2026-12-17 按本人低频、以美股为主的实际情况，把决策日志排在新资产记账和文件导入之前。2026-12-18 按三方评审拆分决策日志，统一试用顺序，并把 PJ-007 改为不打断提交、标签和 AI 可选。

@@ -1,13 +1,12 @@
 # Trade Record Source Import Design
 
-更新时间：2026-07-17
-状态：`ACTIVE_FILE_IMPORT_CONTRACT / NETWORK_SYNC_DEFERRED`
+2026-07-17 文件导入设计，2026-12-14 区分已开放范围与后续设计。
 
-本文只定义交易记录来源文件导入，不包含行情价格、K 线、IBKR Web Service 主动拉取或 Binance API 同步。权威实施顺序见 [Trading Journal Launch-Safe Development Plan](./superpowers/plans/2026-07-16-dev-trading-journal-development-plan.md)。
+当前可用的是[通用文件一次性导入](./import-template.md)。IBKR 文件导入尚未开放，见[来源评审](./superpowers/plans/2026-07-26-jrn-013-progress-review.md)和[能力边界](./DEVELOPER_GUIDE.md#journal-beta-release-boundary)。下文定义以后实现来源绑定时应满足的条件，在线同步继续延期。
 
 ## Release Scope
 
-Beta 启用两种互斥的账户交易来源模式：
+设计中手工记账与来源绑定互斥。当前只开放下图中的第一条转换。
 
 ```text
 CLEAN --首次手工交易或通用 CSV/Excel 非 noop confirm--> MANUAL
@@ -18,7 +17,7 @@ SOURCE_BOUND --相同 binding 的重复、重叠或纯增量文件--> SOURCE_BOU
 `source_health` 是与上述来源模式正交的 `NOT_APPLICABLE / HEALTHY / RECONCILIATION_REQUIRED / SOURCE_DIVERGED` 状态。`ImportSourceBinding.source_health` 是唯一持久化真值；account API/UI 对 `SOURCE_BOUND` 投影其唯一 binding 的 health，对 `CLEAN/MANUAL` 投影 `NOT_APPLICABLE`，不得另存可漂移副本。已绑定账户出现任一未决 authority-changing case 时立即变为 `RECONCILIATION_REQUIRED`；存在被拒绝的权威来源 observation 时优先为 `SOURCE_DIVERGED`。账户始终保持 `SOURCE_BOUND`，两个非健康状态都冻结 NEW confirm 和可信指标。只有不存在 `OPEN/RESOLVING/DIVERGED_REJECTED`，即全部 case 均为 `RESOLVED_APPLIED` 或 `RESOLVED_SUPERSEDED_BY_LATER_AUTHORITY`，才恢复 `HEALTHY`。
 
 - `GENERIC_BOOTSTRAP`：canonical CSV/Excel 一次性导入，不信任文件自带的任意交易 ID。
-- `IBKR_FLEX_XML_V1`：应用定义字段合同的本地 XML 文件 adapter，允许同一 external account 对同一内部账户重复、重叠和增量导入。
+- `IBKR_FLEX_XML_V1` 的设计目标是允许同一外部账户向同一内部账户提交重复、重叠和增量文件，按稳定成交标识去重。
 - 在线 `/api/broker-sync/**`、IBKR Flex Query/Token、Binance key、网络拉取、scheduler 和后台 sync job 全部关闭。
 - Source-bound 账户的 trade financial facts 由来源文件和受审计 correction 管理；普通手工 OPEN/ADD/REDUCE/CLOSE 关闭，但 narrative、review、daily note、资金流水和 cash dividend 保留。
 
@@ -129,7 +128,7 @@ cancel/bust 被应用后，target execution 持久化 `ACCEPTED_TOMBSTONE`，`ca
 
 1. upload 强制 operation-scoped Idempotency-Key，request hash 包含 owner/account/adapter/file hash；同 key/hash 重放同一响应，different hash 409。随后持久化 owner/account-bound ImportSession。
 2. 安全解析、规范化 instrument/time/fee，并生成 source payload fingerprint。
-3. 已有 binding 时，在 owner/source binding 范围内幂等写 SourceStatement/observation/sighting 并分类每个 source event；ALREADY_IMPORTED 的新 generation sighting 也必须保留。尚无 `StatementCoverageAcceptance` 的 statement 才属于 pending coverage，preview/conflict 写入永久 SourceStatement 不等于 coverage 已接受。未绑定首文件只在 owner/account-bound ImportSession/Row 保存 normalized preview，首次 confirm 才原子创建 binding 和永久 source records。
+3. 已有 binding 时，在 owner/source binding 范围内幂等写 SourceStatement/observation/sighting 并分类每个 source event；ALREADY_IMPORTED 的新 generation sighting 也必须保留。尚无 `StatementCoverageAcceptance` 的 statement 才属于 pending coverage，preview/conflict 写入永久 SourceStatement 不等于 coverage 已接受。未绑定首文件只在 owner/account-bound ImportSession/Row 保存 normalized preview，首次 binding-effective confirm 才原子创建 binding 和永久 source records。
 4. Preview 展示 binding 当前全部 pending statements、coverage extensions 与 `NEW`，并生成 versioned `source_preview_digest`；source confirm 不接受 row selection。digest 覆盖 accepted-source-state revision/hash、`accepted_coverage_through_exclusive`、全部 pending coverage intervals、各 group append boundary、pending observation `(external_source_event_id,fingerprint_version,fingerprint,order key)`，以及展示的 derived action/pre-post quantity/amount/fee。pending coverage 的并集必须与 accepted coverage 连续，每个 `(instrument, direction)` 的 pending set 必须从 current accepted boundary 连续可重放，否则整批 conflict。
 5. Confirm 按 account -> source binding -> positions 的顺序加锁并重新分类。
 6. 普通成功路径在一个数据库事务中写 source statement/sighting/execution/observation/application、每个 consumed statement 的 `StatementCoverageAcceptance`、PositionEvent、ledger、session completion 和 watermark projection；source-bound 无 NEW 的 coverage-only noop 同样在一个事务中写 acceptance/session completion/watermark。
@@ -166,6 +165,7 @@ OPEN | DIVERGED_REJECTED --strict-later authority--> RESOLVED_SUPERSEDED_BY_LATE
 
 ## Retention And Export
 
+- 创建 ImportSession 后账户永久失去 hard-delete 资格。预览本身不归档账户，也不建立来源绑定。
 - 原始文件不长期保存，并遵守所有失败路径 unlink 与 crash orphan scavenging 合同。
 - `COMPLETED/COMPLETED_NOOP/CONFLICTED/FAILED/EXPIRED` normalized preview rows 保留 30 天后由限批、幂等 maintenance command 删除。
 - ImportSession audit shell、source binding、accepted coverage watermark、`StatementCoverageAcceptance`、SourceStatement coverage/sighting、external source event/execution ID/fingerprint、current trade observation/canceled-by tombstone、conflict/application linkage 和 confirm/CONFLICTED response 随账户永久保留。

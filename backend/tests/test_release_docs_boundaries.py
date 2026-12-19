@@ -7,12 +7,8 @@ from pathlib import Path
 
 class ReleaseDocumentationBoundaryTests(unittest.TestCase):
     def test_ibkr_binding_effective_confirm_includes_proven_flat_empty_coverage(self):
-        plan = (
-            self.repository_root
-            / "docs"
-            / "superpowers"
-            / "plans"
-            / "2026-07-16-dev-trading-journal-development-plan.md"
+        design = (
+            self.repository_root / "docs" / "trade-record-sync-design.md"
         ).read_text(encoding="utf-8")
         adr = (
             self.repository_root
@@ -21,12 +17,14 @@ class ReleaseDocumentationBoundaryTests(unittest.TestCase):
             / "0001-trading-journal-beta-release-contract.md"
         ).read_text(encoding="utf-8")
 
-        self.assertGreaterEqual(plan.count("binding-effective confirm"), 2)
         self.assertIn("The first binding-effective confirm establishes that binding", adr)
         self.assertIn("zero-execution statement with proven flat-boundary evidence and valid coverage", adr)
-        self.assertIn("永久失去 hard-delete 资格", plan)
-        self.assertNotIn("即令账户变为 archive-only", plan)
-        self.assertNotIn("只有首次成功 confirm 才创建 binding", plan)
+        self.assertIn("首次 binding-effective confirm", design)
+        self.assertIn("有 flat-boundary evidence 与有效 coverage 的零成交 statement", design)
+        self.assertIn("不创建 execution/application/canonical trade fact", design)
+        self.assertIn("预览本身不归档账户，也不建立来源绑定", design)
+        self.assertNotIn("即令账户变为 archive-only", design)
+        self.assertNotIn("只有首次成功 confirm 才创建 binding", design)
 
     @classmethod
     def setUpClass(cls):
@@ -209,32 +207,31 @@ class ReleaseDocumentationBoundaryTests(unittest.TestCase):
             with self.subTest(stale_claim=stale_claim):
                 self.assertNotIn(stale_claim, developer_guide)
 
-    def test_active_metrics_describe_canonical_import_fee_posting(self):
+    def test_active_metrics_describe_manual_and_import_fee_posting(self):
         metrics = (
             self.repository_root / "docs" / "trading-metrics.md"
         ).read_text(encoding="utf-8")
 
-        self.assertIn(
-            "状态：`部分实现 / Import fee canonical posting 已实现`",
-            metrics,
-        )
+        fees = metrics.split("## 佣金与费用", 1)[1].split("\n## ", 1)[0]
+        for term in ("手工", "开仓", "加仓", "减仓", "平仓", "USD", "留空按零", "FIFO"):
+            self.assertIn(term, fees)
         self.assertIn("JRN-011/012 upload、preview 与 confirm 已实现", metrics)
         self.assertIn("写入 `TRADE_FEE` posting", metrics)
         self.assertIn("legacy parser 的 `commission` 分支仍只是一项 historical reference", metrics)
         self.assertNotIn("导入流程支持解析 `commission`", metrics)
 
-    def test_active_roadmap_keeps_legacy_parser_unreachable(self):
-        roadmap = (
-            self.repository_root / "docs" / "project-summary-and-roadmap.md"
+    def test_import_docs_keep_legacy_parser_unreachable(self):
+        guide = (
+            self.repository_root / "docs" / "DEVELOPER_GUIDE.md"
         ).read_text(encoding="utf-8")
-        legacy_risk_row = next(
-            line for line in roadmap.splitlines() if "| legacy 路径仍存在 |" in line
-        )
-
-        self.assertIn("未注册 historical Import parser", legacy_risk_row)
-        self.assertIn("JRN-011/012 generic import 不调用", legacy_risk_row)
-        self.assertIn("canonical writer replay", legacy_risk_row)
-        self.assertNotRegex(legacy_risk_row, r"仍支撑[^|]*导入")
+        template = (
+            self.repository_root / "docs" / "import-template.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("generic_import_confirm_service.py", guide)
+        self.assertIn("复用正式交易写入服务", guide)
+        self.assertIn("旧内存导入解析器未注册", guide)
+        self.assertIn("backend/services/import_service.py", template)
+        self.assertIn("当前路由不导入或调用该 service", template)
 
 
 if __name__ == "__main__":

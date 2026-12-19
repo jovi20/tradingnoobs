@@ -1,17 +1,20 @@
 # Trading Journal Launch-Safe Development Plan
 
 计划日期：2026-07-16
-最后修订：2026-07-17
+2026-12-14 更新历史标记与引用，保留原任务定义。
 执行分支：`dev`
-计划状态：`REVIEWED_APPROVE_WITH_BLOCKERS`
-当前发布判断：`NOT_READY_FOR_PRODUCTION`
+计划状态：`SUPERSEDED_FOR_EXECUTION`
+历史评审状态：`REVIEWED_APPROVE_WITH_BLOCKERS`
+当时发布判断：`NOT_READY_FOR_PRODUCTION`
 目标发布形态：`INVITE_ONLY_TRADING_JOURNAL_BETA`
+
+> 下文的批次、依赖、评审与发布要求限于 7 月邀请制范围。2026-11-11 起转用[个人交易日志实施计划](./2026-11-11-personal-trading-journal-plan.md)。IBKR 来源验证仍适用于该适配器。
 
 ## 1. 文档权威关系
 
 - `docs/design-implementation-gap-plan-2026-07-15.md` 是完整审计基线、风险登记册和 Gap ID 来源。
-- 本文是当前唯一 active implementation plan，只负责交易日志范围、任务顺序和验收。
-- `docs/TODO.md` 只摘录本文当前执行批次，不复制完整任务清单。
+- 本文保留旧交易日志 Beta 的范围、任务定义和验收证据；当前执行顺序已由个人版计划替代。
+- [任务清单](../../TODO.md)维护个人版当前批次，[证据索引](./README.md)链接 JRN 历史记录。
 - `docs/project-summary-and-roadmap.md` 只维护产品方向和中期阶段。
 
 本文不要求逐项实现原 gap。未进入本 release profile 的能力统一记为 `DEFERRED_BY_SCOPE`，不能记为 `IMPLEMENTED` 或 `CLOSED`。
@@ -558,7 +561,7 @@ Release closure dependency spine（fork/join）：
 
 任何任务不得用“文件存在”“路由存在”“历史计划已勾选”代替完成证据。
 
-## 9. 当前执行批次
+## 9. 首批执行安排（历史）
 
 第一批只执行：
 
@@ -568,7 +571,7 @@ Release closure dependency spine（fork/join）：
 4. `JRN-003`：完成 invite-only auth 与 release secret 治理。
 5. `JRN-004`：完成 tenant/owner 边界矩阵和负向封闭。
 
-JRN-000 必须先完成；之后 JRN-001 先行，JRN-002 与 JRN-003 可并行，JRN-004 等两者基础可用后收口。本“第一批”是当前调度上限，因此本批不启动 JRN-005；进入下一批后，JRN-005 合同/golden vectors 可按 DAG 在 JRN-002 后准备，但 JRN-006 会计实现与 canonical writer 必须等 Step 0/M0 和 JRN-005 全部通过。不得提前做 UI 扩展、模型拆分、在线 Broker Sync、Market、AI 或量化能力。
+JRN-000 必须先完成；之后 JRN-001 先行，JRN-002 与 JRN-003 可并行，JRN-004 等两者基础可用后收口。本“第一批”是当时的调度上限，因此本批不启动 JRN-005；进入下一批后，JRN-005 合同/golden vectors 可按 DAG 在 JRN-002 后准备，但 JRN-006 会计实现与 canonical writer 必须等 Step 0/M0 和 JRN-005 全部通过。不得提前做 UI 扩展、模型拆分、在线 Broker Sync、Market、AI 或量化能力。
 
 ## 10. 计划评审
 
@@ -614,4 +617,4 @@ JRN-000 必须先完成；之后 JRN-001 先行，JRN-002 与 JRN-003 可并行�
 
 2026-07-16 版曾经过独立 reviewer 复核并取得 `APPROVE`。2026-07-17 source-bound revision 及后续首次零成交 binding-effective 澄清改变了产品合同、任务编号和发布闭包，任何旧 verdict 都不自动覆盖修订后的 plan blob。修订版已随 JRN-001 稳定 checkpoint 接受两路独立只读评审；评审所绑定的 commit、获批 plan blob、finding 与最终 verdict 记录在 JRN-001 checkpoint record，避免由计划正文自证批准。
 
-当前计划状态：`REVIEWED_APPROVE_WITH_BLOCKERS`。该状态转换只更新评审元数据，不改变已获批 plan blob 的产品语义；所有 `Beta 阻断=是` 的任务完成并取得 JRN-021 人工批准前，发布判断保持 `NOT_READY_FOR_PRODUCTION`。
+历史评审结论：`REVIEWED_APPROVE_WITH_BLOCKERS`。该状态转换只更新评审元数据，不改变已获批 plan blob 的产品语义；所有 `Beta 阻断=是` 的任务完成并取得 JRN-021 人工批准前，发布判断保持 `NOT_READY_FOR_PRODUCTION`。

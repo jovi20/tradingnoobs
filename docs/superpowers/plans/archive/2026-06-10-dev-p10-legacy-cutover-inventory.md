@@ -2,7 +2,7 @@
 
 **Date:** 2026-06-10
 **Branch:** `dev`
-**Status:** `ARCHIVED_SUPPORTING_INVENTORY`; current execution is governed by `../2026-07-16-dev-trading-journal-development-plan.md`.
+**Status** — Historical inventory. The migration headers below are obsolete and confer no permission. See the [current API boundaries](../../../DEVELOPER_GUIDE.md#4-当前运行时结构).
 **Purpose:** label the current legacy and truth ownership boundaries before any deletion or hard cutover work starts.
 
 ## Summary

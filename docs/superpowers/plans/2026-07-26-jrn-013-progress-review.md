@@ -2,7 +2,9 @@
 
 日期：2026-07-26
 评审范围：截至 2026-07-26 当前 `dev` checkpoint 的 JRN-013 实现，以及
-active plan 中 `JRN-013` 至 `JRN-015` 的 IBKR Flex 文件导入设计。
+[7 月邀请制计划](./2026-07-16-dev-trading-journal-development-plan.md)中 `JRN-013` 至 `JRN-015` 的 IBKR Flex 文件导入设计。
+
+> 下文的后续步骤仅在恢复该导入任务时适用。个人版其他任务见[任务清单](../../TODO.md)。
 
 ## 结论
 

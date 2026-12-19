@@ -435,4 +435,4 @@ docker compose \
 
 ### Market、Broker 或 AI 能力
 
-当前交易日志 Beta 不提供这些能力的 dev 启用捷径，也不要向该部署注入 provider key。重新启用属于 release change，必须先满足 active plan 的 provider、secret、runtime rollout、失败降级和人工批准门。
+当前交易日志 Beta 不提供这些能力的 dev 启用捷径，也不要向该部署注入 provider key。重新启用属于发布范围变更，需按[能力边界](./DEVELOPER_GUIDE.md#journal-beta-release-boundary)核对部署与运行配置，并完成来源、凭据、失败降级验证和发布批准。

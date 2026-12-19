@@ -1,54 +1,49 @@
 # Trading Noobs 当前代码库指南
 
-更新时间：2026-07-26
-当前执行分支：`dev`
-当前 HEAD：以当前 `dev` 最新提交为准；阶段状态见 [TODO.md](./TODO.md)。
+2026-12-18 按 `dev` 工作树核对，包含未提交的个人版和 Finhub 阶段一、二改动。
 
-本文档描述当前代码库的真实实现、运行入口、模块边界与开发注意事项。目标架构和未来设计仍以 `docs/superpowers/specs/` 为准；当前任务状态以 [TODO.md](./TODO.md) 为准。
+本指南维护当前实现与 JOURNAL Beta 可用范围。历史设计与当前文档的分工见[文档索引](./README.md#维护规则)。
 
 ## JOURNAL Beta release boundary
 
-> 当前 release availability 唯一以 [active trading-journal plan](./superpowers/plans/2026-07-16-dev-trading-journal-development-plan.md) 和机器可读 release contract 为准，不能根据源码、旧路由或历史阶段完成记录推断。代码存在不等于 Beta 已启用。
+> 默认配置为 `JOURNAL_BASELINE`。核对[机器发布契约](../backend/app_config/journal_beta_v1.json)、[账务契约](../backend/app_config/journal_accounting_v1.json)、[路由注册](../backend/main.py)和[估值请求模型](../backend/valuation_schemas.py)。开发进度见[任务清单](./TODO.md)。
 
-`JRN-000` 已完成 checkpoint；`JRN-001` 当前处于 final verification/review，尚未关闭，也不表示 Beta 已可发布。
+| 记录内容 | 当前支持范围 | 需要区分的口径 |
+|---|---|---|
+| 交易与资金 | `TRADING_JOURNAL_BETA_V1` 支持 USD 计价的美股、基金和加密现货，组合为 `STOCK/FUND + US + SPOT` 或 `CRYPTO + CRYPTO + SPOT`。 | 期初资金与期初持仓不同。期初持仓、港股/HKD、USDT 成交、期权和账户间转移尚未开放。 |
+| 日志余额 | `journal_balance` 汇总账本分录，见[记账规则](./adr/0002-journal-accounting-posting-contract.md)。 | 成交本金不进入日志余额，不能据此推算券商现金或账户净资产。 |
+| [手动账户快照](#52-手动账户净资产快照pj-002) | 允许 USD、HKD、USDT 估值，按原币汇总。 | 例如，能抄录以 USDT 显示的账户总额，仍不能用 USD 代替 USDT 记录成交。 |
 
 - `BROKER_SYNC`、`MARKET`、`AI_INSIGHTS`、`PDF_EXPORT`、`RISK_CARDS` 和 `OPEN_REGISTRATION` 当前均为 `DISABLED / DEFERRED`。对应 API、导航、设置、凭据写入和 job/outbox producer 不属于 JOURNAL Beta 可用面。
+- 个人版部署另挂载了本人手动发起的 AI 比较入口 `/api/personal/ai/*`。它不在 JOURNAL Beta OpenAPI 中，也不打开 `AI_INSIGHTS`，见[个人版 AI 比较入口](#54-个人版-ai-比较入口)。
 - 可选能力必须同时满足外部 deployment allowlist 和数据库 runtime rollout；缺失部署 allowlist 时 ceiling 为空。数据库配置不能扩大 ceiling。
-- JOURNAL Beta 不执行 Broker 网络同步，不读取或要求 Broker、行情或 LLM 凭据。
+- JOURNAL Beta 不执行 Broker 网络同步，不读取或要求 Broker、行情或 LLM 凭据。个人版计划拟为决策记录新增默认关闭的日线价格证据能力（不打开 `MARKET`），尚未实现，不属于当前可用面，见[个人版计划](./superpowers/plans/2026-11-11-personal-trading-journal-plan.md#已决事项价格来源)。
 - `IBKR_FLEX_XML_V1` 是 `JRN-013` 至 `JRN-015` 的本地文件 adapter，不是在线 Broker Sync。JRN-013 的 source schema、安全 parser、preview、上传编排与 evidence-first API 已实现，但 evidence manifest 仍为 `UNVERIFIED`；`POST /api/positions/import/ibkr-flex/upload` 在 staging 前返回 `404 FEATURE_DISABLED`，前端不展示入口。canonical 增量确认和 correction replay 仍等待 JRN-014/015。
-- `GENERIC_BOOTSTRAP` 已完成 JRN-011/012 upload、preview 和一次性 canonical confirm：模板、owner-bound 持久 session、CSV/XLSX 校验、24 小时 TTL、30 天 row cleanup、逐行选择、完整 lifecycle-prefix validation、永久 confirm 幂等与单事务 replay 已开放。Preview 不写 position/event/ledger；非空 confirm 只接受 eligible `CLEAN` 账户并原子转为 `MANUAL`。
+- `GENERIC_BOOTSTRAP` 已完成 JRN-011/012 upload、preview 和一次性 canonical confirm。永久 confirm 幂等与单事务 replay 已开放。Preview 不写 position/event/ledger。非空 confirm 只接受符合条件的 `CLEAN` 账户并原子转为 `MANUAL`。确认时提供 `Idempotency-Key`、会话和所选行 ID，详见[通用导入模板](./import-template.md)。
 - `OPEN_REGISTRATION` 继续关闭；`/register` 与 `/api/auth/register` 只承担 invite-only onboarding。管理员创建一次性、限时、哈希存储且受审计的邀请码，注册必须提交有效 IANA 时区。两者不能被解释为开放注册。
+- [Mac 个人日志](../README.md#mac-个人日志)在独立空库中通过本机终端创建首位普通用户，校验时区并记录审计事件。没有新增 HTTP 注册入口。数据库使用私有 Unix socket，启动器只消费 `derived` 队列。
 
 ---
 
 ## 1. 文档约定
 
-- [superpowers/specs/2026-04-06-platform-foundation-design.md](./superpowers/specs/2026-04-06-platform-foundation-design.md) 是平台底座目标架构来源。
-- [superpowers/specs/2026-04-07-frontend-experience-redesign-design.md](./superpowers/specs/2026-04-07-frontend-experience-redesign-design.md) 是前端体验重设计基线。
-- [project-summary-and-roadmap.md](./project-summary-and-roadmap.md) 是当前项目描述与后续计划入口。
-- [superpowers/plans/archive/2026-04-13-platform-frontend-sequencing-plan.md](./superpowers/plans/archive/2026-04-13-platform-frontend-sequencing-plan.md) 是平台 + 前端迁移顺序历史基线，已归档。
-- [TODO.md](./TODO.md) 是当前执行清单。
-- [superpowers/plans/2026-07-16-dev-trading-journal-development-plan.md](./superpowers/plans/2026-07-16-dev-trading-journal-development-plan.md) 是当前唯一 active implementation plan。
-- [superpowers/plans/archive/2026-06-11-dev-p18-chart-renderer-migration-plan.md](./superpowers/plans/archive/2026-06-11-dev-p18-chart-renderer-migration-plan.md) 已完成并归档，剩余 Recharts renderer 已迁移到内部 SVG renderer，并保持 `chart.v1` 数据契约稳定。
-- [superpowers/plans/archive/2026-06-11-dev-p19-release-readiness-plan.md](./superpowers/plans/archive/2026-06-11-dev-p19-release-readiness-plan.md) 是历史 release evidence；当前状态已由全量 gap 审计更新为 `NOT_READY_FOR_PRODUCTION`。
-- [release-rollback-playbook.md](./release-rollback-playbook.md) 顶部包含当前 JRN-001 窄化 rollback addendum；其余 P11-P18 内容是已 supersede 的历史记录。
-- [vps-dev-parallel-deployment.md](./vps-dev-parallel-deployment.md) 说明已有 main VPS 部署时，如何在同一台 VPS 上隔离部署 `dev` staging。
-- [current-state-baseline.md](./current-state-baseline.md) 是 2026-04-05 历史审计快照，不再作为当前实现依据。
-- `顶层设计.md` 已降级为历史草案，当前仓库未跟踪。
+文档索引、阅读顺序、各文档用途和归档说明统一维护在 [docs/README.md](./README.md)，此处不重复。
 
 ---
 
 ## 2. 当前技术栈
 
+具体版本以 `frontend/package.json`、`backend/requirements-ci.lock.txt`、`.node-version`、`.python-version` 为准，本表不记录补丁版本号。
+
 | 层级 | 当前实现 |
 |------|----------|
-| 前端 | Next.js 16.2.7, React 19.2.7, TypeScript 5, Tailwind CSS, React Query 5 |
+| 前端 | Next.js 16, React 19, TypeScript 5, Tailwind CSS 3, React Query 5 |
 | 图表 | 内部 SVG renderer；前端已建立 `chart.v1` schema、`ChartFrame`、freshness/trust 包装，`recharts` 依赖已移除 |
 | 后端 | FastAPI, SQLAlchemy, Pydantic |
 | 数据库 | 开发默认 SQLite，部署默认 PostgreSQL |
 | 迁移 | Alembic revision chain 是主迁移路径；开发启动仍有受保护的 schema bootstrap |
 | 异步与派生 | 本地 DB job worker、outbox relay、idempotency、business lock、derived timeline snapshot |
-| 外部服务 | Provider/LLM adapter 代码仍存在，但 JOURNAL Beta 不调用外部 Broker、行情或 LLM 服务，也不要求其凭据 |
+| 外部服务 | Provider/LLM adapter 代码仍存在，但 JOURNAL Beta 不调用外部 Broker、行情或 LLM 服务，也不要求其凭据。个人版部署的手动 AI 比较入口见 [5.4](#54-个人版-ai-比较入口) |
 | 部署 | Docker Compose + Caddy；同机 main/dev 并行部署见 [vps-dev-parallel-deployment.md](./vps-dev-parallel-deployment.md) |
 | 可观测性 | `X-Request-ID`、`X-Response-Time-Ms`、统一错误 `error.code/message/request_id/status_code` envelope、`tradingnoobs.*` 结构化日志 helper |
 
@@ -62,15 +57,15 @@
 | `backend/alembic/` | Alembic 配置与迁移链 |
 | `backend/routers/` | API 路由层；部分 Broker/Market/Insights 等 optional router 代码为 `DISABLED / DEFERRED`，不能据此判断 Beta 可达性 |
 | `backend/services/` | 业务逻辑层，包含 truth sync/accounting、job/outbox/idempotency、chart schema；provider、AI、risk、PDF 代码不属于当前 Beta 可用面 |
-| `backend/models.py` | 当前仍是单文件 SQLAlchemy 模型；拆分在 active journal plan 中标记为 `DEFERRED_BY_SCOPE` |
-| `backend/schemas.py` | Pydantic 请求/响应模型 |
+| `backend/models.py` | SQLAlchemy 模型集中定义处 |
+| `backend/schemas.py`、`backend/valuation_schemas.py` | Pydantic 请求与响应模型，交易和账户估值分别校验 |
 | `frontend/app/` | Next.js App Router 页面入口 |
 | `frontend/components/` | 页面级与领域组件，包括 timeline/dashboard/lifecycle/admin/ui primitives |
-| `frontend/lib/api.ts` | 当前前端 API client；后续不再扩为长期 DTO 契约层 |
-| `frontend/lib/read-models.ts` | 当前手写 read model 类型；后续计划迁到 OpenAPI 生成类型 |
+| `frontend/lib/api/`、`frontend/lib/api.ts` | 请求基础设施、领域接口与兼容导出 |
+| `frontend/lib/read-models.ts` | 手写读模型类型 |
 | `frontend/lib/adapters/` | 前端 read-model/domain adapter 层 |
-| `docs/superpowers/plans/` | 当前仍有效的后续参考计划；已完成阶段计划在 `docs/superpowers/plans/archive/` |
-| `docs/superpowers/specs/` | 架构、契约和设计基线 |
+| `docs/superpowers/plans/` | 个人版计划和历史证据，见[计划索引](./superpowers/plans/README.md) |
+| `docs/superpowers/specs/` | 早期架构和交互设计参考 |
 
 ---
 
@@ -79,10 +74,12 @@
 后端 JOURNAL Beta 核心 API 面：
 - `/api/auth`
 - `/api/accounts`
+- `/api/account-valuations`：手动账户净资产观察、原币小计、修订历史与 JSON 导出；详见下文的账户快照边界。
 - `/api/accounts/{account_id}/transactions`
-- `/api/positions`：legacy 持仓/批次读取与 create-and-sync 过渡路径；新建仓位会立即同步 `TradingPosition` 并返回 `truth_position_public_id`。已有 legacy 行缺少 canonical truth 时，`GET /api/positions/{id}/truth-lifecycle` 只返回 not-found，不得在读取中触发 backfill、flush 或 commit；迁移必须由后续显式受审计流程执行。普通产品面上的 legacy review `PATCH /api/positions/{position_id}`、position hard delete `DELETE /api/positions/{position_id}`、batch create `POST /api/positions/{position_id}/batches` 以及 batch edit/delete `PATCH|DELETE /api/positions/batches/{batch_id}` 全部 fail-closed：对 owner 已验证且资源存在的请求稳定返回 `409`，不因 truth lifecycle 是否存在而改变。任何 `X-Migration-Fallback` header 或历史 token 都不能绕过；`X-Migration-Fallback` 不在 OpenAPI 中且不能授予迁移权限。受审计的 admin/CLI migration namespace 尚未实现，不能用隐藏 query/header 代替。
+- `/api/positions`：兼容持仓及批次读取。新建仓位调用 [`create_truth_native_open`](../backend/services/truth_native_open_service.py)，在同一事务写入正式交易与旧表投影，返回 `truth_position_public_id`。已有 legacy 行缺少 canonical truth 时，`GET /api/positions/{id}/truth-lifecycle` 只返回 not-found，不得在读取中触发 backfill、flush 或 commit；迁移必须由后续显式受审计流程执行。普通产品面上的 legacy review `PATCH /api/positions/{position_id}`、position hard delete `DELETE /api/positions/{position_id}`、batch create `POST /api/positions/{position_id}/batches` 以及 batch edit/delete `PATCH|DELETE /api/positions/batches/{batch_id}` 全部 fail-closed：对 owner 已验证且资源存在的请求稳定返回 `409`，不因 truth lifecycle 是否存在而改变。任何 `X-Migration-Fallback` header 或历史 token 都不能绕过；`X-Migration-Fallback` 不在 OpenAPI 中且不能授予迁移权限。受审计的 admin/CLI migration namespace 尚未实现，不能用隐藏 query/header 代替。
 - `/api/trading-positions`：truth lifecycle、允许的 truth trade event write、同币种 dividend、latest active trade-event reversal 和 whole-position void；reversal/void 都要求永久 `Idempotency-Key`、reason，并保存 actor/request ID。whole-position void 逆序追加补偿事实、保留原事件和 ledger，canonical 状态变为 `VOID`，释放同方向 financially-open 槽位并从交易统计排除。`manual adjustment` 兼容路径在 Beta 稳定拒绝且不写事实。
 - `/api/timeline/home`：Timeline 首页 read model，默认 `SNAPSHOT_ONLY`，由 `DerivedTimelineSnapshot` 驱动；optional AI artifact feed 不属于当前 Beta 可用面。
+- `/api/research`：Finhub（本人的研究仓库，不是 TN 旧行情商 Finnhub）只读研究代理（`/api/research/index`、`/api/research/briefs/{brief_id}`，无状态内存 ETag 短缓存，凭据仅从受管环境变量读取；不可用或未配置时降级展示原站入口且不阻塞时间线与记账），以及阶段二本人归属的研究关联与盘后核对接口（`/api/research/positions/{id}/links`、`/api/research/links/{id}`、`/api/research/checks`、`/api/research/checks/{id}`、`/api/research/cross-review/preview`）；关联与核对数据仅保存在独立表中，绝不回写 `TradingPosition`、`PositionEvent` 金融字段、`AccountLedgerEntry` 或 `AccountValuationSnapshot`，交叉复盘预览自动剔除账户名、券商、资产余额与凭据。数据模型与已知技术债见 [5.3](#53-finhub-研究关联与盘后核对阶段二)。
 - `/api/dashboard`
 - `/api/admin/jobs`
 - `/api/admin/ops/backups`
@@ -100,12 +97,14 @@
 Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public ID、内部 ID 和嵌套资源稳定返回 `404`，响应不得泄露资源内容且不得产生写入副作用。`Position / TradingPosition / PositionEvent / AccountLedgerEntry` 必须同时满足自身 `user_id`、账户 owner、可选策略 owner、父持仓和事件关联；任何不一致都 fail-closed，不能只信任子表自身的 `user_id`。`IdempotencyKey` 以 `(user_id, scope, key)` 唯一，system-owned key 由独立 partial unique index 约束；同一 client key 可由不同用户独立使用，同一用户的并发首次请求必须串行化。管理员当前没有隐式跨 owner journal CRUD 通道；未来若增加，必须使用独立路由并写安全审计。新建 Import/source/reconciliation 等 owner-scoped 模型时，必须扩展 `backend/tests/test_jrn004_owner_boundaries.py` 的 `OwnerBoundaryProbe` 两用户交换矩阵，不能把尚不存在的模型宣称已验证。
 
 前端当前主要页面：
-- `/`：默认入口，已转向 timeline-first，而不是旧 Dashboard-first。
-- `/timeline`：Timeline / Review Inbox 决策工作台。
-- `/dashboard`：宏观 Dashboard 工作台。
+- `/`：默认重定向到 `/timeline`。
+- `/timeline`：Timeline / Review Inbox 决策工作台（顶部含 Finhub 最新研究只读卡片）。
+- `/research`、`/research/[id]`：Finhub 研究归档列表、筛选、判断与独立核对详情、全文阅读及盘后执行核对（支持零成交核对与脱敏交叉复盘预览）。
+- `/assets`：账户净资产快照、原币小计、历史修订与 JSON 导出。
+- `/dashboard`：从资产页和快捷跳转进入的[交易统计](./trading-metrics.md)。
 - `/positions`
 - `/positions/new`
-- `/positions/import`：JRN-011 持久 upload/preview；confirm 尚未开放。
+- `/positions/import`：JRN-011/012 持久 upload/preview 与一次性 canonical confirm。
 - `/positions/[id]`
 - `/positions/[id]/add-batch`
 - `/admin/jobs`
@@ -124,7 +123,7 @@ Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public 
 - 当前允许的 raw legacy DTO 使用范围必须落在以下 allowlist 分组。
 - `migration_ui`：`app/(product)/positions/[id]/add-batch/page.tsx`、`app/(product)/positions/page.tsx`。
 - `create_sync_bridge`：`app/(product)/positions/new/page.tsx`。
-- `legacy_analytics`：`components/dashboard/MaeMfeScatterPlot.tsx`。其数据适配器只接受 MARKET capability 的独立分析 DTO，不再依赖 journal `Position` DTO。
+- `legacy_analytics`：`components/dashboard/MaeMfeScatterPlot.tsx` 仍引用 `Position` 类型。
 - `adapter_boundary`：`lib/adapters/trading.ts`。
 - `frontend/tests/legacy-ui-boundaries.test.mts` 会阻止 raw legacy trading DTO import 继续扩散。
 - 这些 allowlist 只限制 DTO import 位置，不为任何 public legacy mutation 提供 migration fallback 权限。
@@ -135,15 +134,15 @@ Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public 
 
 | 模块 | 状态 | 当前说明 |
 |------|------|----------|
-| 认证与用户基础 | `invite-only 本地 checkpoint 已通过` | 登录、JWT、session/token、public_id、一次性邀请码、IANA 时区 gate 和最小 IP/account 限流已落地；公开注册仍为 `DISABLED`。JRN-003 远端 CI/required-check 证据仍待补。 |
+| 认证与用户基础 | `invite-only 已落地` | 登录、JWT、session/token、public_id、一次性邀请码、IANA 时区 gate 和最小 IP/account 限流已落地；公开注册仍为 `DISABLED`。 |
 | 平台配置 | `核心存在 / optional secret hard-off` | FeatureFlag 等基础代码存在；Broker、Market、LLM 的普通设置、凭据写入与测试入口在 JOURNAL Beta 关闭。 |
 | 交易账户与资金记录 | `桥接完成 / 继续收敛` | `AccountLedgerEntry` 已落地，账户现金读模型已优先使用 ledger；legacy transaction 路径仍存在。 |
-| Trading truth model | `桥接完成 / 硬切推进中` | `TradingPosition / PositionEvent / AccountLedgerEntry`、FIFO、truth lifecycle、truth-first add/reduce/close、truth narrative、latest active event reversal 和 whole-position void 已落地；新建仓位会 create-and-sync 到 truth lifecycle，已有仓位的普通加仓/减仓/平仓/复盘/叙事不再静默写 legacy 字段。 |
-| 通用 Import | `JRN-011/012 complete` | `ImportSession/ImportRow`、account-first 锁、永久 upload/confirm 幂等、CSV/XLSX limits、DST/identity normalization、临时文件清理、逐行 preview/selection 和 canonical replay 已落地；generic 是一次性 bootstrap，IBKR 增量仍等待 JRN-013/014。 |
-| Legacy 持仓路径 | `迁移期保留 / public mutation hard-off` | `Position / TradeBatch / Transaction / AssetMetadata / DailySnapshot` 仍被部分读取、create-and-sync bridge、Dashboard 和 Timeline fallback 使用；未注册的历史 Import parser 也仍引用其中部分模型，但不是可达路径。public legacy review、position hard delete 与 batch create/edit/delete 对已有 owner 资源稳定返回 `409`，任何 migration fallback header 都不能解锁。 |
+| Trading truth model | `桥接完成 / 硬切推进中` | `TradingPosition / PositionEvent / AccountLedgerEntry`、FIFO、truth lifecycle、truth-first add/reduce/close、truth narrative、latest active event reversal 和 whole-position void 已落地；新开仓先写正式交易，再生成兼容记录，已有仓位的普通加仓/减仓/平仓/复盘/叙事不再静默写 legacy 字段。 |
+| 通用 Import | `JRN-011/012 complete` | [通用导入确认](../backend/services/generic_import_confirm_service.py)按账户加锁、复验资格和行顺序，复用正式交易写入服务。旧内存导入解析器未注册，通用导入不调用它。 |
+| Legacy 持仓路径 | `迁移期保留 / public mutation hard-off` | `Position / TradeBatch / Transaction / AssetMetadata / DailySnapshot` 仍被部分读取、兼容投影、Dashboard 和 Timeline fallback 使用；未注册的历史 Import parser 也仍引用其中部分模型，但不是可达路径。public legacy review、position hard delete 与 batch create/edit/delete 对已有 owner 资源稳定返回 `409`，任何 migration fallback header 都不能解锁。 |
 | Timeline 首页 | `truth/snapshot 默认` | Timeline / Review Inbox 已是产品中心，核心事件使用 `DerivedTimelineSnapshot`；AI artifact feed 代码当前 hard-off，legacy mixed feed 只作为 rollback。 |
 | Lifecycle Detail | `truth-first 已落地` | 单笔详情展示 truth lifecycle、evidence 和 ledger cash effects；AI sidecar 代码在 JOURNAL Beta 隐藏。canonical review lives in `PositionEvent` narrative，legacy review 只作为 migration context 展示；latest active event reversal 会追加 `REVERSAL`，`OPEN` 只能通过整仓 void 逆序补偿。撤销旧 REDUCE/CLOSE 或 void 较早 lifecycle 时，任何更晚 same-side non-void lifecycle 都返回 `POSITION_LIFECYCLE_ORDER_CONFLICT`，必须从最新向前作废。 |
-| Dashboard | `宏观视图已重构` | 已从默认首页退到宏观视图；chart schema/freshness/trust 包装已接入。 |
+| Dashboard | `交易统计` | 按退出事件统计已实现盈亏，保留未关联正式持仓的旧记录。 |
 | Insights / AI | `代码存在 / Beta hard-off` | 历史 artifact-first、LLM 和页面代码保留为 deferred implementation evidence；API、UI、凭据和 job producer 当前关闭，不能描述为 Beta 已落地能力。 |
 | 异步任务 | `基础已落地` | Job model、outbox relay、worker CLI、business lock、owner-scoped idempotency、admin jobs UI/API 已落地。 |
 | 管理员运维 | `P17 已落地` | `/api/admin/ops/backups`、管理员晋升、密码重置、stale/failed job recovery metadata、force-cancel typed confirmation 和 `/admin/ops` 控制台已完成；PostgreSQL backup provider 未配置时返回 `409 BACKUP_PROVIDER_NOT_CONFIGURED`。 |
@@ -151,6 +150,8 @@ Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public 
 | Broker 同步 | `Beta hard-off` | 在线同步、网络访问、Token/credential 保存和后台 sync job 均关闭。`IBKR_FLEX_XML_V1` 仅有 JRN-013 内部 preview 基础，因 provider evidence 未验证且 JRN-014/015 未完成而不可用。 |
 | 风控预警 | `代码存在 / Beta hard-off` | 历史 P13 risk card 代码不属于 JOURNAL Beta 可用面；相关 API、Dashboard/Timeline 卡片和后台 producer 必须关闭。 |
 | PDF 导出 | `代码存在 / Beta hard-off` | 历史 P14 renderer、接口、按钮和 runbook 仅作为 deferred evidence；JOURNAL Beta 不开放 PDF 下载。 |
+
+个人版首页提供“记一笔”，新增交易的计划、策略和情绪默认折叠，详情通过三个问题补充理由。扩展字段随保存保留，未填写的信心度不自动补分。手工成交可录入[本笔手续费](./trading-metrics.md#佣金与费用)，持仓详情显示累计费用。对应验证范围见 [TODO](./TODO.md#本轮验证)。
 
 ### 5.1 Insights AI 历史代码契约（DISABLED）
 
@@ -164,9 +165,40 @@ Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public 
 
 ---
 
+### 5.2 手动账户净资产快照（PJ-002）
+
+`/assets` 展示当前用户启用账户的最新有效快照，支持手动记录和追加修订；主导航的“资产”取代“看板”，交易统计仍可由资产页和快捷跳转进入，默认首页保持 Timeline。账户继续在设置中维护，未自动创建或连接 IBKR、Binance、Kraken 账户。
+
+- `AccountValuationSnapshot` 独立于 position/event/ledger。写入不生成资金流水、交易或 job，不使用旧 `cash_balance/current_balance` 作为券商净资产。每个账户只取一条最新有效观察，不再叠加持仓明细。
+- 金额保留 Decimal 八位小数，允许零与负值，最多十二位整数。PostgreSQL 使用 `NUMERIC(20,8)`；SQLite 使用规范化十进制文本以避免浮点精度丢失。仅接受 USD/HKD/USDT 手动估值，平台口径保存在备注中；BTC 数量本身不是净资产金额。
+- `as_of` 保存 UTC，未带偏移的输入按用户 IANA 时区解释；模糊或不存在的本地时间、未来时点均拒绝。来源固定为 `MANUAL`，另存记录时间、actor owner、request ID 与修订原因。
+- 创建和修订都要求永久 `Idempotency-Key`，在账户锁内执行。同一时点的第二条有效观察需显式修订；修订指向同一 owner/账户下尚未修订的原记录，保留原值。ORM 与 migration 中的数据库 trigger 禁止更新/删除快照，复合外键约束账户与修订 owner。新增快照后账户只能归档，归档后不接受新写入，已成功命令仍可重放。
+- 汇总按原币分别显示已覆盖小计、缺失账户和各币种最早/最晚截至时间；超过七天标为未更新。不提供跨币总额、汇率换算、净值变化收益率或投资收益。启用账户缺少快照时不会补零；零净资产是有效观察。
+- `GET /api/account-valuations/export` 导出所有所属账户（含归档）与完整修订历史，金额为十进制字符串。`account-valuations.v1` 的 SHA-256 覆盖 `accounts` 和 `snapshots`：UTF-8 JSON、key 排序、无分隔空格、保留非 ASCII。JSON 是可携带记录，当前没有 JSON 回灌入口；数据库恢复使用 PostgreSQL 备份。
+- 快照迁移 `f2a3b4c5d6e7` 从 `e1f2a3b4c5d6` 增加快照表与约束，当前 head 见[Schema 与迁移](#7-schema-与迁移)。升级应先备份；降级会移除快照表，不能作为保留新数据的回滚。迁移、并发、精度和真实 `pg_dump/pg_restore` 验证记录见 [TODO](./TODO.md#本轮验证)。
+
+### 5.3 Finhub 研究关联与盘后核对（阶段二）
+
+范围见 [Finhub 整合计划](./superpowers/plans/2026-12-14-finhub-integration-plan.md#阶段二--关联判断与成交)。实现在 [`research_review_service.py`](../backend/services/research_review_service.py)，路由见上文 `/api/research`。
+
+- `PositionResearchLink`（`position_research_links`）保存报告 ID、源版本、原文片段与定位、个人计划、关联的 `TradingPosition` 及可选 `PositionEvent`，以及时序判定 `AVAILABLE_BEFORE_TRADE / RETROACTIVE / UNKNOWN_TIMING`。
+- `ResearchExecutionCheck`（`research_execution_checks`）保存盘后核对：计划时点 `PRE_TRADE / POST_HOC`、执行状态、反思、`next_improvement` 和关联持仓公开 ID（JSON），可以没有任何成交。
+- 两表按 `user_id` 隔离，创建时校验持仓和事件归属，不写 position/event/ledger/snapshot。
+- 迁移 `g3b4c5d6e7f8` 从 `f2a3b4c5d6e7` 新增两表及索引；降级会删除两表。
+- **已知技术债。** 两类资源都提供 `PATCH` 原地修改和 `DELETE` 硬删除，不保留修订历史，删除不要求原因。关联只按持仓、事件、报告和片段去重，核对没有幂等保护，两者都不使用永久 `Idempotency-Key`。PJ-006 决策记录不沿用这套写法，要求见[个人版计划 2.5](./superpowers/plans/2026-11-11-personal-trading-journal-plan.md#25-决策记录)。
+
+### 5.4 个人版 AI 比较入口
+
+`/api/personal/ai/compare` 及 `/api/personal/ai/profiles`、`/api/personal/ai/usage` 定义在 [`personal_admin.py`](../deployment/personal/personal_admin.py)，只由个人版入口 [`serve.py`](../deployment/personal/serve.py) 在 `backend/main.py` 的 app 上挂载。
+
+- 路由 `include_in_schema=False`，不进入 JOURNAL Beta OpenAPI；请求须通过 Cloudflare Access 校验，并以个人版唯一的 admin 所有者身份调用。
+- 模型凭据加密保存在 `IntegrationCredential`（`provider_key` 以 `personal_` 开头），不进入普通设置。
+- `AI_INSIGHTS` 仍为 `DISABLED / DEFERRED`：`/api/insights`、AI artifact feed、相关 job producer 和页面仍关闭，这个入口不经过能力开关，也不代表 AI 能力已对 JOURNAL Beta 开放。
+- 研究页的交叉复盘面板先调用 `/api/research/cross-review/preview` 生成脱敏提示词，再由本人手动发送到个人版比较入口。非个人版环境中 `/api/personal/ai/profiles` 返回 `404` 或 `403`，面板只提供复制提示词。
+
 ## 6. 数据模型边界
 
-当前模型仍集中在 `backend/models.py`。模型拆分在会计和 truth/legacy 语义稳定前保持 `DEFERRED_BY_SCOPE`；以后执行时仍需保持 `from models import ...` 兼容路径。
+模型集中在 [`backend/models.py`](../backend/models.py)。如调整组织方式，保持 `from models import ...` 兼容，核对 Alembic 元数据和既有存储语义。
 
 手工开仓、加仓、减仓和平仓按用户设置的 IANA 时区显示和编辑成交时间。直接确认原时间保留完整时间戳和原有精度。修改日期或分钟后，前端提交该时区的本地时间，由 API 转为 UTC，并拒绝夏令时切换中不存在或重复的时间。
 
@@ -177,6 +209,8 @@ Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public 
 | `TradingPosition` | 新交易真相聚合，承载 position-level 状态、数量、PnL、费用。 |
 | `PositionEvent` | 新交易事件流，承载 release contract 允许的 OPEN / ADD / REDUCE / CLOSE / REVERSAL / DIVIDEND 等事实；存量 `MANUAL_ADJUSTMENT` 只作历史兼容读取。 |
 | `AccountLedgerEntry` | 账户 journal balance 的事实来源，承载 opening balance、realized PnL、dividend 及 release contract 允许的资金事件；存量 `CASH_ADJUSTMENT` 只作历史兼容读取，Beta 不提供新增入口。 |
+| `AccountValuationSnapshot` | 手动估值观察；与财务事实分开，约束见上文账户快照边界。 |
+| `PositionResearchLink` / `ResearchExecutionCheck` | Finhub 研究关联与盘后核对；不写财务事实，见 [5.3](#53-finhub-研究关联与盘后核对阶段二)。 |
 | `AssetMaster` | 新资产主数据。 |
 | `TradeInstrument` | 新交易标的 / instrument 层。 |
 | `DerivedTimelineSnapshot` | 派生 Timeline 事件快照。 |
@@ -191,21 +225,20 @@ Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public 
 
 | 实体 | 当前作用 |
 |------|----------|
-| `Position` | 旧持仓汇总，仍被 legacy positions 读取、create-and-sync bridge、Dashboard 和 Timeline bridge 使用；未注册的历史 Import parser 也引用该模型。public `PATCH` 的 legacy review/position 字段与 hard delete 对已有 owner 资源稳定返回 `409`，没有 header bypass。 |
+| `Position` | 旧持仓汇总，仍供兼容读取、同事务投影、Dashboard 和 Timeline bridge 使用；未注册的历史 Import parser 也引用该模型。public `PATCH` 的 legacy review/position 字段与 hard delete 对已有 owner 资源稳定返回 `409`，没有 header bypass。 |
 | `TradeBatch` | 旧建仓/加仓/减仓/平仓批次，仍作为部分只读 bridge 的数据源。public batch create/edit/delete 对已有 owner 资源稳定返回 `409`；未来迁移 mutation 必须进入尚未实现的受审计 admin/CLI namespace。 |
 | `Transaction` | 旧账户流水，当前和 `AccountLedgerEntry` 并存。 |
 | `AssetMetadata` | 旧资产元数据，仍被 legacy market/positions 逻辑使用。 |
-| `DailySnapshot` | 旧每日权益快照，仍被部分 dashboard 历史数据路径使用。 |
+| `DailySnapshot` | 旧每日权益快照。当前 Dashboard 按交易记录统计，资产页读取 `AccountValuationSnapshot`。 |
 
-legacy 代码不会在 replacement、migration 和 rollback 明确前直接删除；但“代码保留”不等于 public mutation 可用。当前只能把保留面标为只读 bridge、create-and-sync bridge、unregistered historical reference 或 delete candidate，不能把普通产品路由称为 migration fallback。
-
-JRN-008 起，手工 ADD/REDUCE/CLOSE 以 canonical `PositionEvent` 为真相，并在同一事务写入 `Position` 汇总与 `TradeBatch` 兼容 projection。legacy read bridge 至少保留到 JRN-014/JRN-016 完成；只有 canonical backfill/reconciliation 全量通过、正常产品调用 telemetry 连续一个发布周期为零且 restore/rollback drill 不再依赖 legacy 写入，才可由独立迁移任务删除。
+手工 OPEN、ADD、REDUCE、CLOSE 以 `PositionEvent` 为准，在同一事务维护 `Position` 汇总与 `TradeBatch` 兼容投影。迁移前逐一核对持仓、导入、统计、时间线及恢复流程的真实依赖。移除旧读写路径需单独验证替代路径、全量回填与对账、正常产品流量连续一个发布周期零调用，以及恢复和回滚演练。延期导入任务的编号不能替代这些证据。
 
 ---
 
 ## 7. Schema 与迁移
 
 - Alembic revision chain 已存在，且是 schema 演进的主路径。
+- 当前 head 为 `g3b4c5d6e7f8`（Finhub 阶段二），其上一版是 `f2a3b4c5d6e7`（账户快照）。两份迁移文件都只在工作树中，未提交；任一目标库的实际版本以 `alembic current` 为准。
 - `backend/main.py` 通过 `bootstrap_schema_if_enabled(...)` 执行受控 schema bootstrap。
 - `backend/app_bootstrap.py` 默认在非 production 环境允许自动 create_all，在 production 环境默认关闭，除非显式配置。
 - `backend/tests/test_schema_bootstrap.py` 覆盖了 production/development 默认行为和显式开关。
@@ -215,53 +248,18 @@ JRN-008 起，手工 ADD/REDUCE/CLOSE 以 canonical `PositionEvent` 为真相，
 
 ## 8. 本地开发入口
 
-### 8.1 前置要求
+### 8.1 前置要求与启动命令
 
-- Python 3.13.5（见 `.python-version`）
-- Node.js 24.18.0 与 npm 11.16.0（见 `.node-version` 和 `frontend/package.json`）
-- PostgreSQL 16；完整 JRN-002 gate 未提供连接串时会启动本机临时 PostgreSQL
-- 可选：Docker / Docker Compose
+前置版本要求、一键启动、默认地址和验证命令统一维护在根 [README.md](../README.md)；后端与前端各自的手动启动步骤见 [backend/README.md](../backend/README.md) 和 [frontend/README.md](../frontend/README.md)。
 
-### 8.2 后端
+### 8.2 常用环境变量
 
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate
-python -m pip install --upgrade pip==26.1.2
-python -m pip install --require-hashes -r requirements-ci.lock.txt
-uvicorn main:app --reload --no-access-log
-```
+后端配置入口是 `backend/config.py`；完整变量表和默认值维护在 [backend/README.md](../backend/README.md#环境变量)。此处只强调边界：
 
-默认后端地址：
-- API：`http://localhost:8000`
-- OpenAPI：`http://localhost:8000/docs`
-
-### 8.3 前端
-
-```bash
-cd frontend
-npm ci
-npm run dev
-```
-
-默认前端地址：
-- `http://localhost:3000`
-
-### 8.4 常用环境变量
-
-后端配置入口：`backend/config.py`
-
-- `DATABASE_URL`
-- `SECRET_KEY`
-- `CORS_ORIGINS`
-- `ENV_NAME`
-- `AUTO_CREATE_SCHEMA`
 - `DEPLOYMENT_CAPABILITY_ALLOWLIST`：JOURNAL Beta 缺失或保持为空；它是部署 ceiling，不得写入业务数据库。
+- Broker、Market 和 LLM provider 的历史环境变量仍可能被代码识别，但不属于 JOURNAL Beta 配置合同；不要为当前 profile 配置或分发这些凭据。
 
-Broker、Market 和 LLM provider 的历史环境变量仍可能被代码识别，但不属于 JOURNAL Beta 配置合同；不要为当前 profile 配置或分发这些凭据。
-
-### 8.5 IBKR 真实 fixture 脱敏
+### 8.3 IBKR 真实 fixture 脱敏
 
 先运行只读 provider evidence gate，取得当前缺失模板、官方语义、exact wire token
 和真实 fixture 的机器可读清单。默认仓库 manifest 尚未验证，因此当前预期退出码
@@ -310,59 +308,16 @@ conid 和 symbol；只输出合同消费的单个 statement 子树，删除注�
 
 ## 9. 常用验证命令
 
-JRN-002 本地与 CI 使用同一个完整 gate。若未设置 `JRN002_POSTGRES_URL`，本地必须提供 PostgreSQL 16 的 `initdb` 和 `pg_ctl`：
-
-```bash
-backend/venv/bin/python scripts/run_journal_baseline_gate.py
-```
-
-结果摘要写入忽略目录 `.artifacts/jrn002/gate-summary.json`，包含 commit、工作树状态、Python/Node/npm/PostgreSQL 版本及逐项结果。
-本地默认扫描 `HEAD^..HEAD` 的新增 secret；需要验证更长 checkpoint 范围时设置
-`JRN002_SECRET_SCAN_BASE` 和 `JRN002_SECRET_SCAN_HEAD`。CI 会按 PR base/head 或 push before/head
-显式传入 exact-SHA 范围。
-
-只运行后端测试：
-
-```bash
-PYTHONPATH=backend backend/venv/bin/python -m pytest backend/tests
-```
-
-只运行前端门禁：
-
-```bash
-cd frontend
-npm run check:release-contract
-npm test
-npm run typecheck
-npm run lint
-npm run build
-```
-
-OpenAPI 发生有意变更时，重新生成并审阅基线快照：
-
-```bash
-backend/venv/bin/python backend/scripts/generate_openapi_snapshot.py
-```
+统一 gate、后端/前端门禁、快速静态检查和 OpenAPI 快照命令统一维护在根 [README.md](../README.md#验证命令)，此处不重复。
 
 ---
 
 ## 10. 当前后续开发重点
 
-优先级以 [TODO.md](./TODO.md) 为准。当前建议顺序：
-
-1. `JRN-000/001`：已完成；JRN-000 固定 `9cad10111213` baseline，后续 migration 从该 head 线性追加。
-2. `JRN-002/003`：本地 scoped checkpoint 和评审已通过，远端 CI/required-check 证据仍待补。
-3. `JRN-004` 至 `JRN-012`：本地实现 checkpoint 已完成，状态和外部证据边界以 active plan 为准。
-4. `JRN-013`：当前执行项；内部 source schema/parser/preview 已基本完成，继续收集并验证真实 provider evidence。证据满足前 route 和前端入口保持关闭，不进入 `JRN-014`。
-5. `JRN-014/015`：provider evidence 通过后依次实现同 binding 重复/重叠/增量 canonical confirm 和 correction/cancel replay。真实 staging 位于 `JRN-021`。
+[任务清单](./TODO.md)记录进度并链接到个人版验收标准。
 
 ---
 
 ## 11. 维护原则
 
-- `specs/` 负责目标架构与未来设计。
-- `plans/` 负责分阶段实施和验收记录。
-- `TODO.md` 负责当前任务队列。
-- `DEVELOPER_GUIDE.md` 负责当前真实实现。
-- 如果文档与代码不一致，以代码和最新 checkpoint 为准，再回头修正文档。
-- `docs/superpowers/demos/` 是未跟踪用户内容，除非用户明确要求，否则不要修改或提交。
+见 [docs/README.md](./README.md#维护规则)。

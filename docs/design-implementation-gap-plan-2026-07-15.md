@@ -1,12 +1,8 @@
-# 设计承诺未实现项审计与执行计划
+# 2026-07-15 设计差距审计与历史执行建议
 
-审计日期：2026-07-15
-审计分支：`dev`
-审计基线：`b9d564d` 加当前未提交工作区
-计划状态：`REVIEWED_APPROVE_WITH_BLOCKERS`
-发布判断：`NOT_READY_FOR_PRODUCTION`；当前交易日志 release 只有完成 active plan `JRN-000` 至 `JRN-021` 才可进入 `INVITE_ONLY_BETA_CANDIDATE`，再经人工批准进入 `INVITE_ONLY_TRADING_JOURNAL_BETA`
+审计基线为 `dev` 的 `b9d564d` 加当时未提交的修改。评审结论为 `REVIEWED_APPROVE_WITH_BLOCKERS`，当时未达到生产发布条件。
 
-执行关系：本文保留为全量审计基线和风险登记册；第 8 节的全量阶段建议已被窄化 release profile 取代，不是当前任务队列。当前交易日志范围、任务顺序和完成定义以 `docs/superpowers/plans/2026-07-16-dev-trading-journal-development-plan.md` 为准；其中 Market Data、在线 Broker Sync、AI、PDF 和风险默认关闭，`IBKR_FLEX_XML_V1` 本地文件 adapter 属于 Import，worker 改为非权威 derived accelerator 的结果门。
+> 本文保留风险编号、当时的证据和建议。文中“当前”均指审计或后续 7 月评审时点。[邀请制 Beta 计划](./superpowers/plans/2026-07-16-dev-trading-journal-development-plan.md)曾取代原排序，随后由[个人版计划](./superpowers/plans/2026-11-11-personal-trading-journal-plan.md)接手。按[任务清单](./TODO.md)查进度，不能从历史缺口推断今天仍有相同问题。
 
 ## 1. 结论
 
@@ -102,7 +98,7 @@
 
 ### GAP-P0-04 Outbox/worker 已有实现切片，但 derived 恢复闭环未验证
 
-- 状态：`部分实现 / broader-platform blocker`；交易日志 Beta 以 active plan `JRN-016` 的结果门为准。
+- 状态：`部分实现 / broader-platform blocker`；7 月邀请制方案将此项列入 `JRN-016`。
 - 原设计承诺：核心写入后的异步刷新必须 transactional outbox，且 worker 常驻执行，见 `platform-foundation-spec-v1.1-patched.md:57-60,480-535`。当前窄化决定不让 worker 成为 canonical correctness 依赖。
 - 已实现：Job/Outbox/BusinessLock、relay CLI、DB worker CLI、timeline/market handlers 和 admin jobs。
 - 缺口证据：`docker-compose.yml:3-118` 没有 relay、worker 或 scheduler 服务；outbox producer 只在 `backend/routers/trading_positions.py`；新仓位、账户流水、导入、broker sync 和 AI 请求没有完整 outbox coverage。市场 warmup 会 enqueue，但没有 Compose consumer 自动执行。当前 claim 已有 CAS，PostgreSQL 使用 `FOR UPDATE SKIP LOCKED`；剩余风险是未在真实 PostgreSQL 多 worker、崩溃和重启场景完成集成验证。
@@ -294,7 +290,7 @@
 
 ## 8. 历史全量分阶段建议（非当前任务队列）
 
-本节保留 2026-07-15 全量审计时的排序证据。当前 release 已主动延期 Market/在线 Broker Sync/AI/PDF/风险，并由 active trading-journal plan 的 JRN-000 至 JRN-021 取代以下执行顺序；IBKR Flex 本地文件增量导入是 Import 的窄化子集。
+本节保留 2026-07-15 全量审计时的排序证据。7 月邀请制方案延期了 Market/在线 Broker Sync/AI/PDF/风险，并以 JRN-000 至 JRN-021 取代以下执行顺序；IBKR Flex 本地文件增量导入是 Import 的窄化子集。
 
 ### Phase 0：冻结基线与架构决策
 
@@ -409,7 +405,7 @@
 
 ## 9. 历史发布状态门（HISTORICAL_SUPERSEDED）
 
-本节是 2026-07-15 面向“全量平台同时发布”形成的旧状态模型，保留作审计证据，不再约束当前交易日志 Beta。当前状态转换只以 active plan 的 `NOT_READY_FOR_PRODUCTION -> INVITE_ONLY_BETA_CANDIDATE -> INVITE_ONLY_TRADING_JOURNAL_BETA` 为准。
+本节是 2026-07-15 面向“全量平台同时发布”形成的旧状态模型，保留作审计证据，不再约束当前交易日志 Beta。7 月邀请制方案当时以 `NOT_READY_FOR_PRODUCTION -> INVITE_ONLY_BETA_CANDIDATE -> INVITE_ONLY_TRADING_JOURNAL_BETA` 为准。
 
 | 状态 | 必要条件 | 明确不代表 |
 |---|---|---|
@@ -421,7 +417,7 @@
 
 ## 10. 历史全量验收矩阵（HISTORICAL_SUPERSEDED）
 
-下表包含当前已明确延期的在线 Broker Sync、Market、AI、PDF 和风险能力，不是 JRN-021 的验收清单。当前必测矩阵见 active plan 第 6、8 节。
+下表包含当前已明确延期的在线 Broker Sync、Market、AI、PDF 和风险能力，不是 JRN-021 的验收清单。当时的必测矩阵见 7 月邀请制计划第 6、8 节。
 
 | 层级 | 必须通过 |
 |---|---|
@@ -468,9 +464,7 @@
 
 历史残余不确定性：真实 provider 行为、生产数据分布、历史 legacy 数据量、VPS 资源容量和用户对 archive/void、移动导航、IBKR 实时性的产品选择。其中在线 provider/IBKR 拉取已延期，IBKR Flex 文件合同由 JRN-013/014/015 验证；当前范围内的存量数据、archive/void 和容量问题由 JRN-005、JRN-010、JRN-021 消除。
 
-## 12. 文档维护动作
-
-执行本计划时同步完成：
+## 12. 历史文档维护建议
 
 1. `[已完成]` 将本文加入 `docs/README.md` 推荐阅读与当前计划索引，并同步发布状态措辞。
 2. 将 `project-summary-and-roadmap.md` 的 P0-P19 表述改为“阶段切片已收口”，避免理解成目标架构完成。

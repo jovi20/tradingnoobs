@@ -1,15 +1,16 @@
 # 项目脚本清单与必要性评估
 
-更新时间：2026-07-06
+2026-12-14 核对脚本入口
 当前分支：`dev`
 
-本文记录仓库内仍保留的启动、部署、运维、构建和后台任务入口，以及本轮已经删除的过期脚本。后续新增脚本前，应先确认它是否比现有 Docker Compose、npm scripts、Alembic 或后端 CLI 更合适。
+本文记录仓库内仍保留的启动、部署、运维、构建和后台任务入口，以及工作树中已移除的旧脚本。后续新增脚本前，应先确认它是否比现有 Docker Compose、npm scripts、Alembic 或后端 CLI 更合适。
 
 ## 结论摘要
 
 | 类别 | 文件或入口 | 结论 |
 |------|------------|------|
-| 本地启动 | `start.sh` | 保留。面向 macOS/Linux 本地开发，统一启动前后端。 |
+| 持续集成 | [journal-baseline.yml](../.github/workflows/journal-baseline.yml)、[统一检查脚本](../scripts/run_journal_baseline_gate.py) | 检查后端、数据库、契约与前端。命令见[根 README](../README.md#验证命令)。 |
+| 本地启动 | `start.sh` | 统一入口。开发模式和 [Mac 个人日志](../README.md#mac-个人日志)使用独立数据库与端口。 |
 | 容器部署 | `docker-compose.yml`、`Caddyfile`、`backend/Dockerfile`、`frontend/Dockerfile` | 保留。当前 VPS / staging 部署主路径。 |
 | 前端命令 | `frontend/package.json` scripts | 保留。Next.js 标准开发、构建、运行、检查入口。 |
 | 后台任务 | `backend/job_worker_cli.py`、`backend/outbox_relay_cli.py` | 保留。和 job / outbox 服务、测试绑定。 |
@@ -28,6 +29,7 @@
 
 - 是本地开发最短路径，适合快速拉起 backend 和 frontend。
 - 已支持只启动后端、只启动前端、跳过依赖安装、强制安装依赖、端口调整和端口占用检查。
+- 个人模式委托 [personal_journal.py](../scripts/personal_journal.py) 管理独立 PostgreSQL、备份、首次本机账户、前后端及时间线刷新。[双击入口](../scripts/启动交易日志.command)只转发到 `start.sh --personal`。
 - 只面向本地开发，不承担生产部署职责。
 
 维护规则：
@@ -53,21 +55,11 @@
 维护规则：
 
 - 生产或 VPS 相关变更优先收敛到 Compose、Caddy 和环境变量文档。
-- 如后续引入 CI/CD，应新增真实 backend/frontend 检查或部署 workflow，不恢复旧 `website/` workflow。
+- 现有工作流执行验证，不执行生产部署。
 
 ### `frontend/package.json` scripts
 
-保留命令：
-
-- `npm run dev`
-- `npm run build`
-- `npm run start`
-- `npm run lint`
-
-保留原因：
-
-- 都是 Next.js 项目的标准入口。
-- `start.sh`、Dockerfile 和验证流程都会间接依赖这些命令。
+启动、构建及测试脚本以 [package.json](../frontend/package.json) 为准。
 
 维护规则：
 
@@ -96,11 +88,14 @@
 
 - `backend/ops/manage_users.py`
 - `backend/ops/backfill_trading_truth.py`
+- `backend/ops/maintain_import_sessions.py`
+- `backend/scripts/reconcile_jrn006_ledger.py`
+- `backend/scripts/verify_ibkr_flex_evidence.py` 和 `backend/scripts/redact_ibkr_flex_evidence.py`
 
 保留原因：
 
 - `manage_users.py` 仍用于管理员用户创建、晋升、密码重置和账号启停。
-- `backfill_trading_truth.py` 仍用于 legacy positions 到 truth tables 的迁移回填。
+- 回填和账本核对工具用于显式迁移与排查。导入清理见[导入模板](./import-template.md#临时文件与维护)，IBKR 工具边界见[开发指南](./DEVELOPER_GUIDE.md#83-ibkr-真实-fixture-脱敏)。
 
 维护规则：
 
@@ -127,16 +122,16 @@
 
 | 文件 | 删除原因 | 替代方式 |
 |------|----------|----------|
-| `.github/workflows/deploy.yml` | 发布不存在的 `website/` 目录，和当前 Next.js frontend/backend 结构不匹配。 | 后续需要 CI/CD 时新增真实 workflow。 |
+| `.github/workflows/deploy.yml` | 发布不存在的 `website/` 目录，和当前 Next.js frontend/backend 结构不匹配。 | 主应用验证见 `journal-baseline.yml`。 |
 | `backend/ops/migrate_db.py` | 手写历史迁移和 Alembic 冲突，容易绕过 revision chain。 | 使用 `backend/alembic/`。 |
 | `start.ps1` | Windows 本地启动入口无人维护，容易和 `start.sh` 行为分叉。 | Docker Compose 或手动执行前后端命令。 |
 | `backup_db.sh` | 备份职责已由 Compose 中 `db-backup` 服务和管理员备份能力覆盖。 | Compose backup service / admin runbook。 |
-| `update_libs.sh` | VPS 手动 rebuild 辅助脚本，不是当前稳定运维路径。 | 显式执行部署步骤或后续建立 CI/CD。 |
+| `update_libs.sh` | VPS 手动 rebuild 辅助脚本，不是当前稳定运维路径。 | 显式执行部署步骤。 |
 
 ## 后续脚本整理规则
 
 - 根目录只保留真正跨项目的一线入口。
 - schema 变更只走 Alembic，不再新增手写迁移聚合脚本。
 - 生产部署优先使用 Docker Compose / Caddy；临时 VPS 命令写进 runbook，而不是默认放入根目录。
-- 若脚本只服务一次性迁移，完成后应移动到归档文档或删除，并在本清单更新状态。
+- 一次性迁移脚本在核对重放、恢复和审计依赖后再决定是否保留。
 - 新增 GitHub Actions 前，应确认它服务当前 `backend/`、`frontend/` 或 Compose 流程。
