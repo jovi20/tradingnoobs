@@ -11,13 +11,14 @@ export type NavigationSection = 'product' | 'ops' | 'settings'
 export interface NavigationItem {
     href: string
     label: string
-    icon: 'timeline' | 'research' | 'assets' | 'dashboard' | 'positions' | 'strategies' | 'daily' | 'insights' | 'settings' | 'adminJobs' | 'adminOps'
+    icon: 'timeline' | 'decisions' | 'research' | 'assets' | 'dashboard' | 'positions' | 'strategies' | 'daily' | 'insights' | 'settings' | 'adminJobs' | 'adminOps'
     section: NavigationSection
     requiredCapability?: EffectiveCapabilityId
 }
 
 const productItems: NavigationItem[] = [
     { href: '/timeline', label: '时间线', icon: 'timeline', section: 'product' },
+    { href: '/decisions', label: '决策', icon: 'decisions', section: 'product' },
     { href: '/research', label: '研究', icon: 'research', section: 'product' },
     { href: '/assets', label: '资产', icon: 'assets', section: 'product' },
     { href: '/positions', label: '交易', icon: 'positions', section: 'product' },
@@ -48,8 +49,8 @@ export function getVisibleNavigationItems(
 }
 
 export function getMobileBottomNavigationItems(items: NavigationItem[]): NavigationItem[] {
-    // Settings is reachable from the mobile top bar account menu; keep bottom nav focused on product tabs.
-    return items.filter((item) => item.section === 'product')
+    // Keep 5 focused product tabs on mobile: Decisions replaces Daily here while Daily stays in desktop sidebar, command palette, and /daily direct link.
+    return items.filter((item) => item.section === 'product' && item.href !== '/daily')
 }
 
 export function isNavigationItemActive(href: string, pathname: string): boolean {

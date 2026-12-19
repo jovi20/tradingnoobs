@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import {
-    BookOpen, Wallet, Briefcase, Calendar, Clock3, FileText, LayoutDashboard, Layers, Settings,
+    BookOpen, Wallet, Briefcase, Calendar, Clock3, Compass, FileText, LayoutDashboard, Layers, Settings,
 } from 'lucide-react'
 
 import { cn } from '@/lib/cn'
@@ -14,6 +14,7 @@ import {
 
 const iconMap = {
     timeline: Clock3,
+    decisions: Compass,
     research: BookOpen,
     assets: Wallet,
     dashboard: LayoutDashboard,

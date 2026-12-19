@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-    Search, Wallet, Clock3, LayoutDashboard, Briefcase, Layers, Calendar,
-    FileText, Settings, Plus, Sparkles, ShieldCheck, Gauge, CornerDownLeft, BookOpen,
+    Search, Wallet, Clock3, Compass, LayoutDashboard, Briefcase, Layers, Calendar,
+    FileText, Settings, Plus, Sparkles, ShieldCheck, Gauge, CornerDownLeft, BookOpen, Timer,
 } from 'lucide-react'
 
 import { cn } from '@/lib/cn'
@@ -29,6 +29,7 @@ interface Command {
 
 const COMMANDS: Command[] = [
     { id: 'nav-timeline', label: '时间线', icon: Clock3, href: '/timeline', keywords: 'timeline home shijianxian', group: '导航' },
+    { id: 'nav-decisions', label: '决策', hint: '冲动冷静期与零成交周检', icon: Compass, href: '/decisions', keywords: 'decisions impulse weekly juece chongdong zhoujian', group: '导航' },
     { id: 'nav-research', label: '研究归档', hint: 'Finhub 晨报与盘前判断', icon: BookOpen, href: '/research', keywords: 'research finhub brief morning preopen yanjiu chenbao', group: '导航' },
     { id: 'nav-assets', label: '账户资产', icon: Wallet, href: '/assets', keywords: 'assets zichan', group: '导航' },
     { id: 'nav-dashboard', label: '看板', icon: LayoutDashboard, href: '/dashboard', keywords: 'dashboard kanban', group: '导航' },
@@ -38,6 +39,7 @@ const COMMANDS: Command[] = [
     { id: 'nav-insights', label: '洞察', icon: FileText, href: '/insights', keywords: 'insights ai dongcha', group: '导航', requiredCapability: 'AI_INSIGHTS' },
     { id: 'nav-settings', label: '设置', icon: Settings, href: '/settings', keywords: 'settings shezhi', group: '导航' },
     { id: 'act-new', label: '新建交易', hint: '录入一笔新仓位', icon: Plus, href: '/positions/new', keywords: 'new trade create xinjian', group: '快捷动作' },
+    { id: 'act-impulse', label: '记冲动', hint: '先停一下，记下这次冲动', icon: Timer, href: '/decisions/new', keywords: 'impulse decision wait chongdong jichongdong', group: '快捷动作' },
     { id: 'act-ai', label: '运行 AI 分析', hint: '洞察助手', icon: Sparkles, href: '/insights', keywords: 'ai analyze fenxi', group: '快捷动作', requiredCapability: 'AI_INSIGHTS' },
     { id: 'admin-ops', label: '运维控制台', icon: Gauge, href: '/admin/ops', keywords: 'admin ops yunwei', group: '管理', adminOnly: true },
     { id: 'admin-jobs', label: '任务队列', icon: ShieldCheck, href: '/admin/jobs', keywords: 'admin jobs renwu', group: '管理', adminOnly: true },

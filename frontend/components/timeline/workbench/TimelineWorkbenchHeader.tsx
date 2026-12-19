@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Clock3, Plus, RefreshCcw } from 'lucide-react'
+import { Clock3, Plus, RefreshCcw, Timer } from 'lucide-react'
 
 import { formatTrustLabel } from '@/lib/adapters/timeline'
 import { StatusPill } from '@/components/ui/StatusPill'
@@ -33,9 +33,12 @@ export function TimelineWorkbenchHeader({ pageMeta, onRefresh }: TimelineWorkben
                 </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 self-start md:self-auto">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 self-start md:self-auto">
                 <Button asChild>
                     <Link href="/positions/new"><Plus className="h-4 w-4" />记一笔</Link>
+                </Button>
+                <Button asChild variant="secondary">
+                    <Link href="/decisions/new"><Timer className="h-4 w-4" />记冲动</Link>
                 </Button>
                 <Button variant="secondary" onClick={onRefresh}>
                     <RefreshCcw className="h-4 w-4" />
