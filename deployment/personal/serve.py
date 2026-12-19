@@ -9,16 +9,28 @@ import time
 
 import httpx
 import uvicorn
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from jose import jwt, JOSEError
+from sqlalchemy.orm import Session
 
 os.environ['SECRET_KEY'] = secrets.token_urlsafe(48)
 from main import app
+import personal_admin
 from personal_admin import router as personal_router
-from database import SessionLocal
-from models import User, UserSettings
-from services.auth_service import create_user, create_authenticated_session, normalize_email
+from database import SessionLocal, get_db
+from models import FeatureFlag, User, UserSettings
+from release_profile import RuntimeCapability, get_deployment_capability_allowlist
+from services.auth_service import (
+    create_authenticated_session,
+    create_user,
+    get_current_user,
+    normalize_email,
+)
+from services.capability_service import (
+    capability_rollout_flag_key,
+    is_effective_capability_enabled,
+)
 from services.security_audit_service import add_security_audit_event
 from outbox_relay_cli import relay_once
 from job_worker_cli import run_worker_batch
@@ -76,6 +88,88 @@ def start_session(request: Request):
         return {'access_token': token}
 
 
+@app.get('/api/personal/capabilities', include_in_schema=False)
+def personal_capabilities(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if (
+        current_user.email_normalized != OWNER
+        or not current_user.is_active
+        or current_user.role != 'admin'
+        or current_user.status != 'ACTIVE'
+    ):
+        raise HTTPException(403, 'Inactive journal owner')
+    return {
+        capability.value: is_effective_capability_enabled(
+            db,
+            capability,
+            actor_key=current_user.public_id,
+        )
+        for capability in RuntimeCapability
+    }
+
+
+def _ensure_decision_price_capability_flag(db: Session, owner: User) -> bool:
+    if RuntimeCapability.DECISION_PRICE_EVIDENCE not in get_deployment_capability_allowlist():
+        return False
+    flag_key = capability_rollout_flag_key(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+    flag = db.query(FeatureFlag).filter_by(key=flag_key).one_or_none()
+    if (
+        flag is not None
+        and flag.enabled is True
+        and flag.expires_at is None
+        and flag.rollout_percentage is None
+        and flag.actor_targets == []
+    ):
+        return False
+    if flag is None:
+        flag = FeatureFlag(
+            key=flag_key,
+            enabled=True,
+            expires_at=None,
+            rollout_percentage=None,
+            actor_targets=[],
+            description='Auto-enabled for personal deployment within allowlist',
+        )
+        db.add(flag)
+    else:
+        flag.enabled = True
+        flag.expires_at = None
+        flag.rollout_percentage = None
+        flag.actor_targets = []
+    add_security_audit_event(
+        db,
+        event_type='PERSONAL_CAPABILITY_FLAG_ENABLED',
+        outcome='SUCCESS',
+        actor_user_id=owner.id,
+        subject_type='feature_flag',
+        subject_public_id=flag_key,
+        metadata={'capability': RuntimeCapability.DECISION_PRICE_EVIDENCE.value},
+    )
+    return True
+
+
+def _personal_finnhub_key_provider(db: Session | None) -> str | None:
+    if db is None:
+        return None
+    row = personal_admin.record(db, 'market')
+    if row is None or not row.is_active:
+        return None
+    try:
+        data = personal_admin.read(row)
+    except Exception as error:
+        logging.warning('Personal market credential unavailable: %s', type(error).__name__)
+        return None
+    if not isinstance(data, dict) or data.get('source') != 'finnhub':
+        return None
+    key = data.get('key')
+    if not isinstance(key, str):
+        return None
+    cleaned = key.strip()
+    return cleaned or None
+
+
 def prepare():
     subprocess.run([sys.executable, '-m', 'alembic', 'upgrade', 'head'], check=True)
     with SessionLocal() as db:
@@ -89,14 +183,44 @@ def prepare():
         if owner.role != 'admin':
             owner.role = 'admin'
             add_security_audit_event(db, event_type='PERSONAL_OWNER_PROMOTED', outcome='SUCCESS', actor_user_id=owner.id)
+        _ensure_decision_price_capability_flag(db, owner)
         db.commit()
+
+
+def _refresh_decision_price_once(now=None) -> int:
+    if RuntimeCapability.DECISION_PRICE_EVIDENCE not in get_deployment_capability_allowlist():
+        return 0
+    with SessionLocal() as db:
+        if not is_effective_capability_enabled(db, RuntimeCapability.DECISION_PRICE_EVIDENCE):
+            return 0
+        from services.decision_price.credentials import set_finnhub_key_provider
+        from services.decision_price.jobs import DECISION_PRICE_QUEUE, maybe_enqueue_daily_backfill
+
+        set_finnhub_key_provider(_personal_finnhub_key_provider)
+        enqueued = maybe_enqueue_daily_backfill(db, now)
+        if enqueued is not None:
+            db.commit()
+    return run_worker_batch(
+        session_factory=SessionLocal,
+        queue_name=DECISION_PRICE_QUEUE,
+        limit=1,
+        now=now,
+    )
+
+
+def refresh_once(now=None):
+    relay_once(session_factory=SessionLocal)
+    run_worker_batch(session_factory=SessionLocal, queue_name='derived', limit=12, recover_stale=True, now=now)
+    try:
+        _refresh_decision_price_once(now=now)
+    except Exception as error:
+        logging.error('Decision price refresh failed: %s', type(error).__name__)
 
 
 def refresh():
     while True:
         try:
-            relay_once()
-            run_worker_batch(queue_name='derived', limit=12, recover_stale=True)
+            refresh_once()
         except Exception as error:
             logging.error('Timeline refresh failed: %s', type(error).__name__)
         time.sleep(4)

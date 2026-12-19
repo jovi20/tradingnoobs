@@ -19,12 +19,12 @@ export function useSearchParams() {
 }
 export function useParams() {
     const path = usePathname()
-    return useMemo(() => ({id: path.match(/^\/(?:positions|research|settings\/accounts)\/([^/]+)/)?.[1]}), [path])
+    return useMemo(() => ({id: path.match(/^\/(?:decisions|positions|research|settings\/accounts)\/([^/]+)/)?.[1]}), [path])
 }
 
 export function isProductPage(url: URL) {
     return url.origin === location.origin && !url.hash &&
-        /^\/(?:admin|timeline|research|positions|assets|daily|dashboard|strategies|settings)(?:\/|$)/.test(url.pathname)
+        /^\/(?:admin|timeline|decisions|research|positions|assets|daily|dashboard|strategies|settings)(?:\/|$)/.test(url.pathname)
 }
 
 function navigate(path: string, replace = false) {

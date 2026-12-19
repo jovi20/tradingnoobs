@@ -1,6 +1,6 @@
 # Trading Noobs 当前代码库指南
 
-2026-12-18 按 `dev` 工作树核对，包含未提交的个人版和 Finhub 阶段一、二改动。
+2026-12-19 按 `dev` 工作树核对，包含 PJ-006 决策日志第一刀、默认关闭的日线价格证据窄能力、个人版与 Finhub 阶段一/二改动。
 
 本指南维护当前实现与 JOURNAL Beta 可用范围。历史设计与当前文档的分工见[文档索引](./README.md#维护规则)。
 
@@ -13,11 +13,12 @@
 | 交易与资金 | `TRADING_JOURNAL_BETA_V1` 支持 USD 计价的美股、基金和加密现货，组合为 `STOCK/FUND + US + SPOT` 或 `CRYPTO + CRYPTO + SPOT`。 | 期初资金与期初持仓不同。期初持仓、港股/HKD、USDT 成交、期权和账户间转移尚未开放。 |
 | 日志余额 | `journal_balance` 汇总账本分录，见[记账规则](./adr/0002-journal-accounting-posting-contract.md)。 | 成交本金不进入日志余额，不能据此推算券商现金或账户净资产。 |
 | [手动账户快照](#52-手动账户净资产快照pj-002) | 允许 USD、HKD、USDT 估值，按原币汇总。 | 例如，能抄录以 USDT 显示的账户总额，仍不能用 USD 代替 USDT 记录成交。 |
+| [决策日志与周检](#55-决策日志第一刀与日线价格证据pj-006) | 支持冲动记录（逆向一问、冷静期、只读镜像）、复核与成交关联、手动填价兜底、零成交周检、唯一活跃改进项与 JSON 导出（`/api/decisions`）。 | 决策表只追加修订，不写 `TradingPosition / PositionEvent / AccountLedgerEntry` 或 `AccountValuationSnapshot`，不进入时间线金额；港股/期权/USDT 成交仍记为“已执行、待关联”。 |
 
 - `BROKER_SYNC`、`MARKET`、`AI_INSIGHTS`、`PDF_EXPORT`、`RISK_CARDS`、`OPEN_REGISTRATION` 和 `DECISION_PRICE_EVIDENCE` 当前均为 `DISABLED / DEFERRED`。对应 API、导航、设置、凭据写入和 job/outbox producer 不属于 JOURNAL Beta 可用面。
 - 个人版部署另挂载了本人手动发起的 AI 比较入口 `/api/personal/ai/*`。它不在 JOURNAL Beta OpenAPI 中，也不打开 `AI_INSIGHTS`，见[个人版 AI 比较入口](#54-个人版-ai-比较入口)。
 - 可选能力必须同时满足外部 deployment allowlist 和数据库 runtime rollout；缺失部署 allowlist 时 ceiling 为空。数据库配置不能扩大 ceiling。
-- JOURNAL Beta 不执行 Broker 网络同步，不读取或要求 Broker、行情或 LLM 凭据。个人版计划拟为决策记录新增默认关闭的日线价格证据能力（不打开 `MARKET`），尚未实现，不属于当前可用面，见[个人版计划](./superpowers/plans/2026-11-11-personal-trading-journal-plan.md#已决事项价格来源)。
+- JOURNAL Beta 不执行 Broker 网络同步，不读取或要求 Broker、行情或 LLM 凭据。PJ-006 的日线价格证据（`DECISION_PRICE_EVIDENCE`）已作为默认关闭的独立窄能力实现：在 JOURNAL Beta 中默认关闭（`/api/decision-price-evidence/*` 返回 `404 FEATURE_DISABLED`，不进入 baseline OpenAPI，`decision_price` 队列不被认领），不属于 JOURNAL Beta 默认可用面；启用时也不打开 `MARKET`，价格不进入账本、盈亏、净资产快照或时间线，个人版开启条件见[5.5 决策日志第一刀与日线价格证据](#55-决策日志第一刀与日线价格证据pj-006)。
 - `IBKR_FLEX_XML_V1` 是 `JRN-013` 至 `JRN-015` 的本地文件 adapter，不是在线 Broker Sync。JRN-013 的 source schema、安全 parser、preview、上传编排与 evidence-first API 已实现，但 evidence manifest 仍为 `UNVERIFIED`；`POST /api/positions/import/ibkr-flex/upload` 在 staging 前返回 `404 FEATURE_DISABLED`，前端不展示入口。canonical 增量确认和 correction replay 仍等待 JRN-014/015。
 - `GENERIC_BOOTSTRAP` 已完成 JRN-011/012 upload、preview 和一次性 canonical confirm。永久 confirm 幂等与单事务 replay 已开放。Preview 不写 position/event/ledger。非空 confirm 只接受符合条件的 `CLEAN` 账户并原子转为 `MANUAL`。确认时提供 `Idempotency-Key`、会话和所选行 ID，详见[通用导入模板](./import-template.md)。
 - `OPEN_REGISTRATION` 继续关闭；`/register` 与 `/api/auth/register` 只承担 invite-only onboarding。管理员创建一次性、限时、哈希存储且受审计的邀请码，注册必须提交有效 IANA 时区。两者不能被解释为开放注册。
@@ -58,7 +59,7 @@
 | `backend/routers/` | API 路由层；部分 Broker/Market/Insights 等 optional router 代码为 `DISABLED / DEFERRED`，不能据此判断 Beta 可达性 |
 | `backend/services/` | 业务逻辑层，包含 truth sync/accounting、job/outbox/idempotency、chart schema；provider、AI、risk、PDF 代码不属于当前 Beta 可用面 |
 | `backend/models.py` | SQLAlchemy 模型集中定义处 |
-| `backend/schemas.py`、`backend/valuation_schemas.py` | Pydantic 请求与响应模型，交易和账户估值分别校验 |
+| `backend/schemas.py`、`backend/valuation_schemas.py`、`backend/decision_schemas.py`、`backend/decision_price_schemas.py` | Pydantic 请求与响应模型，交易、账户估值、决策日志与价格证据分别校验 |
 | `frontend/app/` | Next.js App Router 页面入口 |
 | `frontend/components/` | 页面级与领域组件，包括 timeline/dashboard/lifecycle/admin/ui primitives |
 | `frontend/lib/api/`、`frontend/lib/api.ts` | 请求基础设施、领域接口与兼容导出 |
@@ -79,6 +80,7 @@
 - `/api/positions`：兼容持仓及批次读取。新建仓位调用 [`create_truth_native_open`](../backend/services/truth_native_open_service.py)，在同一事务写入正式交易与旧表投影，返回 `truth_position_public_id`。已有 legacy 行缺少 canonical truth 时，`GET /api/positions/{id}/truth-lifecycle` 只返回 not-found，不得在读取中触发 backfill、flush 或 commit；迁移必须由后续显式受审计流程执行。普通产品面上的 legacy review `PATCH /api/positions/{position_id}`、position hard delete `DELETE /api/positions/{position_id}`、batch create `POST /api/positions/{position_id}/batches` 以及 batch edit/delete `PATCH|DELETE /api/positions/batches/{batch_id}` 全部 fail-closed：对 owner 已验证且资源存在的请求稳定返回 `409`，不因 truth lifecycle 是否存在而改变。任何 `X-Migration-Fallback` header 或历史 token 都不能绕过；`X-Migration-Fallback` 不在 OpenAPI 中且不能授予迁移权限。受审计的 admin/CLI migration namespace 尚未实现，不能用隐藏 query/header 代替。
 - `/api/trading-positions`：truth lifecycle、允许的 truth trade event write、同币种 dividend、latest active trade-event reversal 和 whole-position void；reversal/void 都要求永久 `Idempotency-Key`、reason，并保存 actor/request ID。whole-position void 逆序追加补偿事实、保留原事件和 ledger，canonical 状态变为 `VOID`，释放同方向 financially-open 槽位并从交易统计排除。`manual adjustment` 兼容路径在 Beta 稳定拒绝且不写事实。
 - `/api/timeline/home`：Timeline 首页 read model，默认 `SNAPSHOT_ONLY`，由 `DerivedTimelineSnapshot` 驱动；optional AI artifact feed 不属于当前 Beta 可用面。
+- `/api/decisions`：PJ-006 第一刀决策日志核心接口（冲动记录与版本修订、复核与有效成交关联、过期一键归档、成交候选 `/trade-candidates`、手动填价兜底、冲动只读镜像 `/mirror`、零成交周检与恢复、唯一活跃改进项以及 `decision-journal.v1` JSON 导出 `/export`）；依赖已确认的用户 IANA 时区，进入 JOURNAL Baseline OpenAPI，所有写接口要求永久 `Idempotency-Key` 并只追加写入，不修改 `TradingPosition / PositionEvent / AccountLedgerEntry / AccountValuationSnapshot`。详见 [5.5](#55-决策日志第一刀与日线价格证据pj-006)。
 - `/api/research`：Finhub（本人的研究仓库，不是 TN 旧行情商 Finnhub）只读研究代理（`/api/research/index`、`/api/research/briefs/{brief_id}`，无状态内存 ETag 短缓存，凭据仅从受管环境变量读取；不可用或未配置时降级展示原站入口且不阻塞时间线与记账），以及阶段二本人归属的研究关联与盘后核对接口（`/api/research/positions/{id}/links`、`/api/research/links/{id}`、`/api/research/checks`、`/api/research/checks/{id}`、`/api/research/cross-review/preview`）；关联与核对数据仅保存在独立表中，绝不回写 `TradingPosition`、`PositionEvent` 金融字段、`AccountLedgerEntry` 或 `AccountValuationSnapshot`，交叉复盘预览自动剔除账户名、券商、资产余额与凭据。数据模型与已知技术债见 [5.3](#53-finhub-研究关联与盘后核对阶段二)。
 - `/api/dashboard`
 - `/api/admin/jobs`
@@ -90,7 +92,7 @@
 - `/api/journal`
 - `/api/settings`
 
-源码中仍可见 Broker Sync、Market、Insights/AI、PDF export、risk cards、open registration 和 provider credential 路径；它们都是 `DISABLED / DEFERRED` optional surfaces，不是可调用 API 清单，也不得出现在 JOURNAL Beta OpenAPI、导航或普通设置中。
+源码中仍可见 Broker Sync、Market、Insights/AI、PDF export、risk cards、open registration、provider credential 以及默认关闭的 `/api/decision-price-evidence/*` 路径；它们都是 `DISABLED / DEFERRED` optional surfaces，不属于 JOURNAL Beta 默认可调用 API 清单，也不得出现在 JOURNAL Beta OpenAPI、默认导航或普通设置中。
 
 普通用户设置仅保留主题、涨跌色和 USD 展示币种，不接受 Flex Query/Token、Broker API key、行情 key 或 LLM 配置。平台 secret 只能进入加密 `IntegrationCredential` 或受管环境，`SystemSetting`/`PlatformSetting` 的明文 secret key 写入稳定拒绝。
 
@@ -98,7 +100,8 @@ Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public 
 
 前端当前主要页面：
 - `/`：默认重定向到 `/timeline`。
-- `/timeline`：Timeline / Review Inbox 决策工作台（顶部含 Finhub 最新研究只读卡片）。
+- `/timeline`：Timeline / Review Inbox 决策工作台（顶部含 Finhub 最新研究只读卡片与“记冲动”入口）。
+- `/decisions`、`/decisions/new`、`/decisions/weekly`、`/decisions/[id]`：PJ-006 第一刀决策日志（逆向一问与冲动记录、只读镜像、冷静期复核与成交关联、手动填价兜底、按能力门控的系统日线价格证据、零成交周检与唯一活跃改进项）。手机底部导航用“决策”替换“日历”以维持 5 项，`/daily` 保留在桌面侧栏、命令面板与直链中。
 - `/research`、`/research/[id]`：Finhub 研究归档列表、筛选、判断与独立核对详情、全文阅读及盘后执行核对（支持零成交核对与脱敏交叉复盘预览）。
 - `/assets`：账户净资产快照、原币小计、历史修订与 JSON 导出。
 - `/dashboard`：从资产页和快捷跳转进入的[交易统计](./trading-metrics.md)。
@@ -143,6 +146,7 @@ Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public 
 | Timeline 首页 | `truth/snapshot 默认` | Timeline / Review Inbox 已是产品中心，核心事件使用 `DerivedTimelineSnapshot`；AI artifact feed 代码当前 hard-off，legacy mixed feed 只作为 rollback。 |
 | Lifecycle Detail | `truth-first 已落地` | 单笔详情展示 truth lifecycle、evidence 和 ledger cash effects；AI sidecar 代码在 JOURNAL Beta 隐藏。canonical review lives in `PositionEvent` narrative，legacy review 只作为 migration context 展示；latest active event reversal 会追加 `REVERSAL`，`OPEN` 只能通过整仓 void 逆序补偿。撤销旧 REDUCE/CLOSE 或 void 较早 lifecycle 时，任何更晚 same-side non-void lifecycle 都返回 `POSITION_LIFECYCLE_ORDER_CONFLICT`，必须从最新向前作废。 |
 | Dashboard | `交易统计` | 按退出事件统计已实现盈亏，保留未关联正式持仓的旧记录。 |
+| 决策日志（PJ-006 第一刀） | `已落地（价格证据默认关闭）` | `/api/decisions` 与 9 张只追加决策表已落地，含手动填价兜底、只读镜像与零成交周检，不写交易/账本/快照；`DECISION_PRICE_EVIDENCE` 窄能力在 JOURNAL Beta 默认关闭（不打开 `MARKET`），个人版按 allowlist 条件自动启用，见 [5.5](#55-决策日志第一刀与日线价格证据pj-006)。 |
 | Insights / AI | `代码存在 / Beta hard-off` | 历史 artifact-first、LLM 和页面代码保留为 deferred implementation evidence；API、UI、凭据和 job producer 当前关闭，不能描述为 Beta 已落地能力。 |
 | 异步任务 | `基础已落地` | Job model、outbox relay、worker CLI、business lock、owner-scoped idempotency、admin jobs UI/API 已落地。 |
 | 管理员运维 | `P17 已落地` | `/api/admin/ops/backups`、管理员晋升、密码重置、stale/failed job recovery metadata、force-cancel typed confirmation 和 `/admin/ops` 控制台已完成；PostgreSQL backup provider 未配置时返回 `409 BACKUP_PROVIDER_NOT_CONFIGURED`。 |
@@ -196,6 +200,18 @@ Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public 
 - `AI_INSIGHTS` 仍为 `DISABLED / DEFERRED`：`/api/insights`、AI artifact feed、相关 job producer 和页面仍关闭，这个入口不经过能力开关，也不代表 AI 能力已对 JOURNAL Beta 开放。
 - 研究页的交叉复盘面板先调用 `/api/research/cross-review/preview` 生成脱敏提示词，再由本人手动发送到个人版比较入口。非个人版环境中 `/api/personal/ai/profiles` 返回 `404` 或 `403`，面板只提供复制提示词。
 
+### 5.5 决策日志第一刀与日线价格证据（PJ-006）
+
+设计与边界见 [PJ-006 决策日志第一刀设计](./superpowers/specs/2026-12-19-pj006-decision-journal-slice1-design.md)。核心路由在 [`backend/routers/decisions.py`](../backend/routers/decisions.py)（`/api/decisions`），读写服务在 [`decision_journal_service.py`](../backend/services/decision_journal_service.py) 与 [`decision_read_service.py`](../backend/services/decision_read_service.py)。
+
+- **只追加 9 表与三层防线**：迁移 `h4c5d6e7f8a9` 新增 `decision_impulses`、`decision_impulse_versions`、`decision_impulse_trade_links`、`decision_manual_prices`、`decision_price_evaluations`、`weekly_checks`、`weekly_check_versions`、`improvement_items`、`improvement_item_versions`。所有表采用复合外键锁定 owner 归属，并由数据库 `BEFORE UPDATE OR DELETE` trigger（PostgreSQL 与 SQLite）+ ORM `before_flush` + ORM `do_orm_execute` 三层拦截修改和硬删除；撤回仅追加状态版本且必须提供原因。
+- **幂等、锁与零账务副作用**：14 个写接口使用独立版本化 scope 与永久 `Idempotency-Key`，owner 校验（`404 DECISION_NOT_FOUND` / `404 DECISION_LINK_TARGET_NOT_FOUND`）先于幂等写入；用户级锁 `lock_decision_owner` 保证每用户任一时刻至多一条 `ACTIVE` 改进项。决策写入绝不修改 `TradingPosition`、`PositionEvent`、`AccountLedgerEntry`、`AccountValuationSnapshot`、`ResearchExecutionCheck` 或 `JournalEntry`，也不进入时间线金额数字。
+- **冷静期、关联、手动填价与周检**：`LIVE` 冲动使用数据库时钟同时写 `occurred_at` 与 `created_at`，`BACKFILL` 要求 30 天内历史时间与补记原因；`reviewed_before_cooldown_end` 锚定首次复核前版本的冷静期截止时间。关联成交仅保存公开 ID，读取时按与 `_active_trade_events` 一致的口径重算 `active`。`decision_manual_prices` 属于核心兜底能力，不受价格能力开关影响。周边界按服务器时钟与用户 IANA 时区计算（夏令时周 167/169 小时，不给上周宽限，跨周提交返回 `409 WEEK_CLOSED`）。`GET /api/decisions/export` 产出 `decision-journal.v1` JSON 及稳定 SHA-256（纳入 PJ-005 可携带导出清单，数据库完整恢复仍使用 PostgreSQL 备份）。
+- **日线价格证据窄能力（`DECISION_PRICE_EVIDENCE`）**：
+  - 在 JOURNAL Beta 默认关闭（`capability.decision_price_evidence.v1` + `DEPLOYMENT_CAPABILITY_ALLOWLIST` 双重门控）：关闭时 `/api/decision-price-evidence/impulses/{id}` 返回 `404 FEATURE_DISABLED` 且不进入 baseline OpenAPI，`decision_price` 队列不被认领，前端 `PriceEvidencePanel` 返回 `null` 且不发请求。
+  - **严格隔离**：开启 `DECISION_PRICE_EVIDENCE` 绝不打开 `MARKET`，不挂载 `/api/market`，不导入 `services.providers` / `market_data_service` / `routers.market`。仅用 `httpx` 拉取决策记录涉及的 US（Finnhub 优先、401/403 熔断后回退 Yahoo chart REST 并抓拆股事件）与 CRYPTO（Binance 公共日线）已收盘日线，复权与计价单位不符或窗口内拆股一律诚实判为 `UNKNOWN(...)`；行情写入 `asset_master`（`DPE1:` 参照标的，不建 `TradeInstrument`）、`price_bars_daily`（`dpe_finnhub`/`dpe_yahoo`/`dpe_binance`）与 `market_data_watermarks`（`DECISION_DAILY_BAR`），判定结果仅追加到 `decision_price_evaluations`；价格数据绝不进入账本、盈亏、净资产快照或 `/api/timeline/home`。
+  - **个人版启动自动开启条件**：`deployment/personal/compose.yaml` 在 `DEPLOYMENT_CAPABILITY_ALLOWLIST` 中声明 `DECISION_PRICE_EVIDENCE`。[`serve.py`](../deployment/personal/serve.py) 的 `prepare()` 仅当进程部署 allowlist 包含 `DECISION_PRICE_EVIDENCE` 时，才幂等检查并将 `FeatureFlag(key='capability.decision_price_evidence.v1')` 置为无范围限制全量开启（`enabled=True, expires_at=None, rollout_percentage=None, actor_targets=[]`）并记录 `PERSONAL_CAPABILITY_FLAG_ENABLED` 审计事件；四项均已满足时不写库也不写审计；allowlist 不含该 token 时不读不写 `FeatureFlag`，去掉 token 重启后能力立即关闭。`serve.py` 另提供个人版专用只读 `/api/personal/capabilities`（`include_in_schema=False`）供个人版 SPA 门控 `PriceEvidencePanel`，并在 `refresh()` 中懒加载 `decision_price` 模块、注册加密库 Finnhub key provider（解密异常时安全返回 `None` 不泄漏密钥）、按纽约 18:30 后每天至多一次调用 `maybe_enqueue_daily_backfill` 并消费 `decision_price` 队列。Mac 个人日志（`scripts/personal_journal.py`）保持 `DEPLOYMENT_CAPABILITY_ALLOWLIST=""`，不开启该能力。
+
 ## 6. 数据模型边界
 
 模型集中在 [`backend/models.py`](../backend/models.py)。如调整组织方式，保持 `from models import ...` 兼容，核对 Alembic 元数据和既有存储语义。
@@ -211,7 +227,8 @@ Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public 
 | `AccountLedgerEntry` | 账户 journal balance 的事实来源，承载 opening balance、realized PnL、dividend 及 release contract 允许的资金事件；存量 `CASH_ADJUSTMENT` 只作历史兼容读取，Beta 不提供新增入口。 |
 | `AccountValuationSnapshot` | 手动估值观察；与财务事实分开，约束见上文账户快照边界。 |
 | `PositionResearchLink` / `ResearchExecutionCheck` | Finhub 研究关联与盘后核对；不写财务事实，见 [5.3](#53-finhub-研究关联与盘后核对阶段二)。 |
-| `AssetMaster` | 新资产主数据。 |
+| `DecisionImpulse` / `DecisionImpulseVersion` / `DecisionImpulseTradeLink` / `DecisionManualPrice` / `DecisionPriceEvaluation` / `WeeklyCheck` / `WeeklyCheckVersion` / `ImprovementItem` / `ImprovementItemVersion` | PJ-006 第一刀决策日志 9 张只追加表（冲动头/版本/成交关联、手动填价、系统日线价格判定、周检头/版本、改进项头/版本）；三层只追加保护，不写财务事实，见 [5.5](#55-决策日志第一刀与日线价格证据pj-006)。 |
+| `AssetMaster` | 新资产主数据（亦承载 `DPE1:` 日线价格证据参照标的，与 `JRN1:` 交易标的隔离）。 |
 | `TradeInstrument` | 新交易标的 / instrument 层。 |
 | `DerivedTimelineSnapshot` | 派生 Timeline 事件快照。 |
 | `InsightRun` / `InsightArtifact` | 保留的可审计 AI 产物模型；AI capability 当前 `DISABLED / DEFERRED`。 |
@@ -238,7 +255,7 @@ Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public 
 ## 7. Schema 与迁移
 
 - Alembic revision chain 已存在，且是 schema 演进的主路径。
-- 当前 head 为 `g3b4c5d6e7f8`（Finhub 阶段二），其上一版是 `f2a3b4c5d6e7`（账户快照）。两份迁移文件都只在工作树中，未提交；任一目标库的实际版本以 `alembic current` 为准。
+- 当前 head 为 `h4c5d6e7f8a9`（PJ-006 第一刀决策日志 9 张只追加表与 PG/SQLite trigger），其前序版本为 `g3b4c5d6e7f8`（Finhub 阶段二）和 `f2a3b4c5d6e7`（账户快照）；任一目标库的实际版本以 `alembic current` 为准。
 - `backend/main.py` 通过 `bootstrap_schema_if_enabled(...)` 执行受控 schema bootstrap。
 - `backend/app_bootstrap.py` 默认在非 production 环境允许自动 create_all，在 production 环境默认关闭，除非显式配置。
 - `backend/tests/test_schema_bootstrap.py` 覆盖了 production/development 默认行为和显式开关。

@@ -49,7 +49,7 @@ Trading Noobs 是个人交易日志。用它记录成交和当时的判断，核
 
 个人模式只监听本机，前端端口 3016，API 端口 8016。启动窗口保持打开，重复打开可再次进入。停止用 Ctrl+C 或 `./start.sh --personal --stop`。运行统一检查或另一套 Next.js 开发服务前先停止个人模式，它们共用前端构建目录。
 
-**数据与备份**位于 `~/Library/Application Support/TradingNoobs/`。独立数据库使用 `pg16/`，启动时已有用户表会先备份再升级。运行中执行 `./start.sh --personal --backup` 生成 `backups/*.dump`。备份含私人交易和登录信息的哈希，妥善保管。设置页 CSV 和资产页 JSON 各有范围，完整数据库恢复使用 dump。可在独立的空 PostgreSQL 16 测试库中用 `pg_restore --exit-on-error --no-owner --no-privileges --dbname=目标空库 备份文件路径` 核对，勿覆盖现用库。数据库备份不包含单独上传的文件。
+**数据与备份**位于 `~/Library/Application Support/TradingNoobs/`。独立数据库使用 `pg16/`，启动时已有用户表会先备份再升级。运行中执行 `./start.sh --personal --backup` 生成 `backups/*.dump`。备份含私人交易和登录信息的哈希，妥善保管。设置页 CSV、资产页 JSON（`/api/account-valuations/export`）和决策页 JSON（`/api/decisions/export`）各有范围，完整数据库恢复使用 dump。可在独立的空 PostgreSQL 16 测试库中用 `pg_restore --exit-on-error --no-owner --no-privileges --dbname=目标空库 备份文件路径` 核对，勿覆盖现用库。数据库备份不包含单独上传的文件。
 
 ### 常规开发
 
@@ -109,6 +109,18 @@ npm run build
 ```
 
 浏览器门禁 `npm run test:browser`（首次先 `npx playwright install chromium`）。
+
+### 个人版 SPA 与服务验证
+
+```bash
+PYTHONPATH=backend backend/venv/bin/python -m pytest deployment/personal/test_services.py -q
+dist=$(mktemp -d)
+bash deployment/personal/web/build.sh "$dist"
+NODE_PATH="$PWD/frontend/node_modules" node deployment/personal/web/navigation.test.cjs "$dist"
+NODE_PATH="$PWD/frontend/node_modules" node deployment/personal/web/services.test.cjs "$dist"
+NODE_PATH="$PWD/frontend/node_modules" node deployment/personal/web/decisions.test.cjs "$dist"
+rm -rf "$dist"
+```
 
 ### 快速静态检查
 

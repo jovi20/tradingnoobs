@@ -36,7 +36,7 @@ services:
       DATABASE_URL: postgresql+psycopg2://journal@/journal?host=/var/run/postgresql
       AUTO_CREATE_SCHEMA: "false"
       ENV_NAME: production
-      DEPLOYMENT_CAPABILITY_ALLOWLIST: ""
+      DEPLOYMENT_CAPABILITY_ALLOWLIST: "DECISION_PRICE_EVIDENCE"
       RELEASE_PROFILE: JOURNAL_BASELINE
       CORS_ORIGINS: https://tn.101465.xyz
       ACCESS_TOKEN_EXPIRE_MINUTES: "1440"

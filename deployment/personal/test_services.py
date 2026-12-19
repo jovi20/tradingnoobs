@@ -349,3 +349,367 @@ def test_profile_id_validation_and_compare_guards(api):
     assert client.post('/api/personal/ai/compare', json={
         'profile_ids': ['openai', 'gemini'], 'text': 'hi',
     }).status_code == 409
+
+
+@pytest.fixture
+def serve_env(tmp_path, monkeypatch):
+    import importlib.util
+    import sys
+    from pathlib import Path
+    import release_profile
+
+    engine = create_engine('sqlite://', poolclass=StaticPool, connect_args={'check_same_thread': False})
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine)
+
+    fake_app = FastAPI()
+    monkeypatch.setitem(sys.modules, 'main', SimpleNamespace(app=fake_app))
+    monkeypatch.setenv('OWNER_EMAIL', 'owner@example.invalid')
+    monkeypatch.setenv('ACCESS_ISSUER', 'https://access.example.invalid')
+    monkeypatch.setenv('ACCESS_AUD', 'test-aud')
+    monkeypatch.setenv('CORS_ORIGINS', 'https://tn.101465.xyz')
+    monkeypatch.setenv('SECRET_KEY', 'test-secret-key-placeholder')
+    monkeypatch.setattr(admin, 'VAULT', tmp_path / 'vault')
+    admin.VAULT.write_bytes(Fernet.generate_key())
+
+    serve_path = Path(__file__).resolve().with_name('serve.py')
+    spec = importlib.util.spec_from_file_location('personal_serve_under_test', serve_path)
+    serve_mod = importlib.util.module_from_spec(spec)
+    assert spec is not None and spec.loader is not None
+    spec.loader.exec_module(serve_mod)
+
+    monkeypatch.setattr(serve_mod, 'SessionLocal', session)
+    monkeypatch.setattr(serve_mod.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(returncode=0))
+
+    def set_allowlist(*capabilities):
+        policy = release_profile.DeploymentCapabilityPolicy(
+            allowed_capabilities=frozenset(capabilities),
+        )
+        monkeypatch.setattr(release_profile, 'STATIC_DEPLOYMENT_CAPABILITY_POLICY', policy)
+
+    set_allowlist()
+    try:
+        yield serve_mod, session, set_allowlist
+    finally:
+        if 'services.decision_price.credentials' in sys.modules:
+            sys.modules['services.decision_price.credentials'].reset_finnhub_key_provider()
+        engine.dispose()
+
+
+def test_prepare_enables_decision_price_flag_idempotently_when_allowlisted(serve_env):
+    from models import FeatureFlag, SecurityAuditEvent, User
+    from release_profile import RuntimeCapability
+    from services.capability_service import (
+        capability_rollout_flag_key,
+        is_effective_capability_enabled,
+    )
+
+    serve_mod, session, set_allowlist = serve_env
+    set_allowlist(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+
+    serve_mod.prepare()
+
+    flag_key = capability_rollout_flag_key(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+    with session() as db:
+        owner = db.query(User).one()
+        flag = db.query(FeatureFlag).filter_by(key=flag_key).one()
+        assert flag.enabled is True
+        assert flag.expires_at is None
+        assert flag.rollout_percentage is None
+        assert flag.actor_targets == []
+
+        audits = (
+            db.query(SecurityAuditEvent)
+            .filter_by(event_type='PERSONAL_CAPABILITY_FLAG_ENABLED')
+            .all()
+        )
+        assert len(audits) == 1
+        assert audits[0].outcome == 'SUCCESS'
+        assert audits[0].actor_user_id == owner.id
+        assert audits[0].subject_public_id == flag_key
+
+        # Must return True even when actor_key is None (background jobs).
+        assert is_effective_capability_enabled(db, RuntimeCapability.DECISION_PRICE_EVIDENCE) is True
+        assert is_effective_capability_enabled(
+            db, RuntimeCapability.DECISION_PRICE_EVIDENCE, actor_key=owner.public_id
+        ) is True
+        assert is_effective_capability_enabled(db, RuntimeCapability.MARKET) is False
+
+    # Repeated startups must be a no-op with zero extra audit events.
+    serve_mod.prepare()
+    serve_mod.prepare()
+    with session() as db:
+        audits = (
+            db.query(SecurityAuditEvent)
+            .filter_by(event_type='PERSONAL_CAPABILITY_FLAG_ENABLED')
+            .all()
+        )
+        assert len(audits) == 1
+        assert is_effective_capability_enabled(db, RuntimeCapability.DECISION_PRICE_EVIDENCE) is True
+
+
+@pytest.mark.parametrize(
+    'mutation',
+    [
+        {'enabled': False},
+        {'rollout_percentage': 100},
+        {'actor_targets': ['user-1']},
+        {'actor_targets': None},
+        {'expires_at': 'future'},
+    ],
+)
+def test_prepare_normalizes_incomplete_or_scoped_decision_price_flag(serve_env, mutation):
+    from datetime import datetime, timedelta, timezone
+    from models import FeatureFlag, SecurityAuditEvent
+    from release_profile import RuntimeCapability
+    from services.capability_service import (
+        capability_rollout_flag_key,
+        is_effective_capability_enabled,
+    )
+
+    serve_mod, session, set_allowlist = serve_env
+    set_allowlist(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+    serve_mod.prepare()
+
+    flag_key = capability_rollout_flag_key(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+    with session() as db:
+        flag = db.query(FeatureFlag).filter_by(key=flag_key).one()
+        for field_name, value in mutation.items():
+            if field_name == 'expires_at' and value == 'future':
+                value = datetime.now(timezone.utc) + timedelta(days=7)
+            setattr(flag, field_name, value)
+        db.commit()
+
+    serve_mod.prepare()
+
+    with session() as db:
+        flag = db.query(FeatureFlag).filter_by(key=flag_key).one()
+        assert flag.enabled is True
+        assert flag.expires_at is None
+        assert flag.rollout_percentage is None
+        assert flag.actor_targets == []
+        assert is_effective_capability_enabled(db, RuntimeCapability.DECISION_PRICE_EVIDENCE) is True
+
+        audits = (
+            db.query(SecurityAuditEvent)
+            .filter_by(event_type='PERSONAL_CAPABILITY_FLAG_ENABLED')
+            .all()
+        )
+        assert len(audits) == 2
+
+
+def test_prepare_skips_flag_when_allowlist_excludes_decision_price_and_respects_ceiling(serve_env):
+    from models import FeatureFlag, SecurityAuditEvent
+    from release_profile import RuntimeCapability
+    from services.capability_service import (
+        capability_rollout_flag_key,
+        is_effective_capability_enabled,
+    )
+
+    serve_mod, session, set_allowlist = serve_env
+    set_allowlist()
+
+    serve_mod.prepare()
+    flag_key = capability_rollout_flag_key(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+    with session() as db:
+        assert db.query(FeatureFlag).filter_by(key=flag_key).one_or_none() is None
+        assert (
+            db.query(SecurityAuditEvent)
+            .filter_by(event_type='PERSONAL_CAPABILITY_FLAG_ENABLED')
+            .count()
+            == 0
+        )
+        assert is_effective_capability_enabled(db, RuntimeCapability.DECISION_PRICE_EVIDENCE) is False
+
+    # Enable once under allowlist, then remove token from allowlist and restart.
+    set_allowlist(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+    serve_mod.prepare()
+    set_allowlist()
+    serve_mod.prepare()
+
+    with session() as db:
+        # Flag row remains as-is (startup does not turn it off), no extra audit event,
+        # and capability is immediately closed by the allowlist ceiling.
+        flag = db.query(FeatureFlag).filter_by(key=flag_key).one()
+        assert flag.enabled is True
+        assert (
+            db.query(SecurityAuditEvent)
+            .filter_by(event_type='PERSONAL_CAPABILITY_FLAG_ENABLED')
+            .count()
+            == 1
+        )
+        assert is_effective_capability_enabled(db, RuntimeCapability.DECISION_PRICE_EVIDENCE) is False
+
+
+def test_personal_capabilities_endpoint_reflects_allowlist_and_flag(serve_env, monkeypatch):
+    from models import User
+    from release_profile import RuntimeCapability
+
+    serve_mod, session, set_allowlist = serve_env
+    set_allowlist(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+    serve_mod.prepare()
+
+    with session() as db:
+        owner = db.query(User).one()
+        owner_proxy = SimpleNamespace(
+            id=owner.id,
+            public_id=owner.public_id,
+            email_normalized=owner.email_normalized,
+            role=owner.role,
+            status=owner.status,
+            is_active=owner.is_active,
+        )
+
+    async def allow_access(_token):
+        return True
+
+    def override_db():
+        with session() as db:
+            yield db
+
+    monkeypatch.setattr(serve_mod, 'authorized', allow_access)
+    serve_mod.app.dependency_overrides[get_current_user] = lambda: owner_proxy
+    serve_mod.app.dependency_overrides[get_db] = override_db
+
+    with TestClient(serve_mod.app) as client:
+        enabled_res = client.get('/api/personal/capabilities')
+        assert enabled_res.status_code == 200
+        enabled_payload = enabled_res.json()
+        assert enabled_payload['DECISION_PRICE_EVIDENCE'] is True
+        assert enabled_payload['MARKET'] is False
+        assert enabled_payload['AI_INSIGHTS'] is False
+
+        set_allowlist()
+        disabled_res = client.get('/api/personal/capabilities')
+        assert disabled_res.status_code == 200
+        assert disabled_res.json()['DECISION_PRICE_EVIDENCE'] is False
+
+
+def test_refresh_once_is_noop_when_decision_price_disabled(serve_env, monkeypatch):
+    from datetime import datetime, timezone
+    import sys
+    from models import IdempotencyKey, JobDefinition, JobRun
+
+    serve_mod, session, set_allowlist = serve_env
+    set_allowlist()
+    serve_mod.prepare()
+
+    for mod_name in list(sys.modules):
+        if mod_name == 'services.decision_price' or mod_name.startswith('services.decision_price.'):
+            monkeypatch.delitem(sys.modules, mod_name, raising=False)
+
+    after_cutoff = datetime(2026, 12, 19, 23, 45, tzinfo=timezone.utc)  # 18:45 America/New_York
+    serve_mod.refresh_once(now=after_cutoff)
+
+    assert 'services.decision_price.jobs' not in sys.modules
+    with session() as db:
+        assert db.query(JobDefinition).count() == 0
+        assert db.query(JobRun).count() == 0
+        assert db.query(IdempotencyKey).count() == 0
+
+
+def test_refresh_once_enqueues_and_consumes_decision_price_queue_when_enabled(serve_env):
+    from datetime import datetime, timezone
+    from models import JobRun, JobRunStatus
+    from release_profile import RuntimeCapability
+    from services.decision_price.credentials import get_finnhub_key_provider
+
+    serve_mod, session, set_allowlist = serve_env
+    set_allowlist(RuntimeCapability.DECISION_PRICE_EVIDENCE)
+    serve_mod.prepare()
+
+    after_cutoff = datetime(2026, 12, 19, 23, 45, tzinfo=timezone.utc)  # 18:45 America/New_York
+    serve_mod.refresh_once(now=after_cutoff)
+
+    assert get_finnhub_key_provider() is serve_mod._personal_finnhub_key_provider
+    with session() as db:
+        runs = db.query(JobRun).filter_by(queue_name='decision_price').all()
+        assert len(runs) == 1
+        assert runs[0].status == JobRunStatus.SUCCEEDED
+
+    # Second tick on the same NY trading date must not enqueue another job.
+    serve_mod.refresh_once(now=datetime(2026, 12, 19, 23, 50, tzinfo=timezone.utc))
+    with session() as db:
+        runs = db.query(JobRun).filter_by(queue_name='decision_price').all()
+        assert len(runs) == 1
+
+
+def test_personal_finnhub_key_provider_and_exception_degradation(serve_env, caplog, monkeypatch):
+    from models import IntegrationCredential
+    from services.decision_price.credentials import (
+        resolve_finnhub_api_key,
+        set_finnhub_key_provider,
+    )
+
+    serve_mod, session, _ = serve_env
+    secret_key_value = 'super-secret-finnhub-token-xyz987'
+
+    # 1. Missing credential -> None
+    with session() as db:
+        assert serve_mod._personal_finnhub_key_provider(db) is None
+
+    # 2. Inactive finnhub credential -> None
+    with session() as db:
+        ciphertext = admin.vault().encrypt(
+            admin.json.dumps({
+                'provider': 'market',
+                'source': 'finnhub',
+                'key': secret_key_value,
+                'secret': '',
+                'endpoint': '',
+                'model': '',
+            }).encode()
+        ).decode()
+        row = IntegrationCredential(
+            provider_key='personal_market',
+            credential_key='bundle',
+            secret_ciphertext=ciphertext,
+            is_active=False,
+        )
+        db.add(row)
+        db.commit()
+        assert serve_mod._personal_finnhub_key_provider(db) is None
+
+        # 3. Active finnhub credential -> decrypted key
+        row.is_active = True
+        db.commit()
+        assert serve_mod._personal_finnhub_key_provider(db) == secret_key_value
+
+        # 4. Active twelve credential -> None (Finnhub only)
+        row.secret_ciphertext = admin.vault().encrypt(
+            admin.json.dumps({
+                'provider': 'market',
+                'source': 'twelve',
+                'key': secret_key_value,
+                'secret': '',
+                'endpoint': '',
+                'model': '',
+            }).encode()
+        ).decode()
+        db.commit()
+        assert serve_mod._personal_finnhub_key_provider(db) is None
+
+        # 5. Decryption failure (e.g. personal_admin.read raises HTTPException(503)) -> None, no leak
+        def failing_read(_row):
+            raise admin.HTTPException(503, f'decrypt error near {secret_key_value}')
+
+        monkeypatch.setattr(admin, 'read', failing_read)
+        caplog.clear()
+        with caplog.at_level('WARNING'):
+            assert serve_mod._personal_finnhub_key_provider(db) is None
+            set_finnhub_key_provider(serve_mod._personal_finnhub_key_provider)
+            resolution = resolve_finnhub_api_key(db)
+            assert resolution.api_key is None
+        assert secret_key_value not in caplog.text
+
+
+def test_personal_compose_and_mac_allowlist_boundaries():
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[2]
+    personal_compose = (repo_root / 'deployment' / 'personal' / 'compose.yaml').read_text(encoding='utf-8')
+    mac_launcher = (repo_root / 'scripts' / 'personal_journal.py').read_text(encoding='utf-8')
+
+    assert 'DEPLOYMENT_CAPABILITY_ALLOWLIST: "DECISION_PRICE_EVIDENCE"' in personal_compose
+    assert 'MARKET' not in personal_compose
+    assert 'DEPLOYMENT_CAPABILITY_ALLOWLIST=""' in mac_launcher

@@ -109,7 +109,13 @@ class ReleaseDocumentationBoundaryTests(unittest.TestCase):
             "`BROKER_SYNC`、`MARKET`、`AI_INSIGHTS`、`PDF_EXPORT`、`RISK_CARDS`、`OPEN_REGISTRATION` 和 `DECISION_PRICE_EVIDENCE` 当前均为 `DISABLED / DEFERRED`",
             developer_guide,
         )
-        self.assertIn("尚未实现，不属于当前可用面", developer_guide)
+        self.assertNotIn("尚未实现，不属于当前可用面", developer_guide)
+        self.assertIn("`h4c5d6e7f8a9`", developer_guide)
+        self.assertIn("`/api/decisions`", developer_guide)
+        self.assertIn("在 JOURNAL Beta 中默认关闭", developer_guide)
+        self.assertIn("开启 `DECISION_PRICE_EVIDENCE` 绝不打开 `MARKET`", developer_guide)
+        self.assertIn("价格数据绝不进入账本、盈亏、净资产快照或 `/api/timeline/home`", developer_guide)
+        self.assertIn("PERSONAL_CAPABILITY_FLAG_ENABLED", developer_guide)
 
     def test_active_docs_do_not_offer_public_migration_fallback_headers(self):
         developer_guide = (self.repository_root / "docs" / "DEVELOPER_GUIDE.md").read_text(
