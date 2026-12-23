@@ -400,11 +400,13 @@ def update_position_research_link(
     now_utc = datetime.now(timezone.utc)
     if payload.excerpt is not None:
         row.excerpt = payload.excerpt
-    if payload.locator is not None:
-        row.locator = payload.locator
-    if payload.personal_plan is not None:
-        row.personal_plan = payload.personal_plan
-        if payload.personal_plan and now_utc > _utc(row.target_trade_time):
+    if "locator" in payload.model_fields_set:
+        row.locator = payload.locator or ""
+    if "personal_plan" in payload.model_fields_set:
+        row.personal_plan = payload.personal_plan or ""
+        if not row.personal_plan:
+            row.is_plan_retroactive = False
+        elif now_utc > _utc(row.target_trade_time):
             row.is_plan_retroactive = True
     row.updated_at = now_utc
     db.commit()
@@ -554,20 +556,20 @@ def update_execution_check(
             status_code=404,
             detail={"code": "EXECUTION_CHECK_NOT_FOUND", "message": "盘后核对记录不存在"},
         )
-    if payload.subject_label is not None:
-        row.subject_label = payload.subject_label
+    if "subject_label" in payload.model_fields_set:
+        row.subject_label = payload.subject_label or ""
     if payload.excerpt is not None:
         row.excerpt = payload.excerpt
-    if payload.personal_plan is not None:
-        row.personal_plan = payload.personal_plan
+    if "personal_plan" in payload.model_fields_set:
+        row.personal_plan = payload.personal_plan or ""
     if payload.plan_timing is not None:
         row.plan_timing = payload.plan_timing
     if payload.execution_status is not None:
         row.execution_status = payload.execution_status
-    if payload.reflection_note is not None:
-        row.reflection_note = payload.reflection_note
-    if payload.next_improvement is not None:
-        row.next_improvement = payload.next_improvement
+    if "reflection_note" in payload.model_fields_set:
+        row.reflection_note = payload.reflection_note or ""
+    if "next_improvement" in payload.model_fields_set:
+        row.next_improvement = payload.next_improvement or ""
     if payload.linked_position_public_ids is not None:
         row.linked_position_public_ids = verify_owned_position_public_ids(
             db, user_id, payload.linked_position_public_ids

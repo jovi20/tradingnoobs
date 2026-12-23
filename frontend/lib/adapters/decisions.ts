@@ -139,6 +139,9 @@ const DECISION_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     IDEMPOTENCY_KEY_REUSED: '本次提交与原请求内容不一致，请重新确认后再提交。',
     IDEMPOTENCY_REQUEST_IN_PROGRESS: '上一次提交仍在处理中，请稍候。',
     DECISION_VALIDATION_FAILED: '请检查输入字段是否完整且符合要求。',
+    NONEXISTENT_LOCAL_TIME: '所选时间在当前时区因夏令时切换不存在，请调整时间。',
+    AMBIGUOUS_LOCAL_TIME: '所选时间在当前时区因夏令时回拨存在歧义，请调整时间。',
+    TIMEZONE_REQUIRED: '请先在设置中确认你的个人时区，再提交决策记录。',
 }
 
 /**
@@ -541,6 +544,12 @@ export function isWeekClosedError(error: unknown): boolean {
 
 export function formatDecisionApiError(error: unknown, fallback: string = '操作失败，请重试'): string {
     if (error instanceof ApiRequestError) {
+        if (error.code === 'DECISION_VALIDATION_FAILED') {
+            if (error.message && error.message !== error.code) {
+                return error.message
+            }
+            return DECISION_ERROR_MESSAGES.DECISION_VALIDATION_FAILED
+        }
         if (error.code && DECISION_ERROR_MESSAGES[error.code]) {
             const localized = DECISION_ERROR_MESSAGES[error.code]
             if (

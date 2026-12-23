@@ -300,11 +300,18 @@ export default function AdminOperationsPage() {
         if (!token || !featureFlagForm.key.trim()) return
         setError('')
         setPlatformMessage('')
+        const rawRollout = featureFlagForm.rolloutPercentage.trim()
+        let rollout: number | null = null
+        if (rawRollout) {
+            const parsedRollout = Number(rawRollout)
+            if (!Number.isInteger(parsedRollout) || parsedRollout < 0 || parsedRollout > 100) {
+                setError('灰度比例须为 0 到 100 之间的整数')
+                return
+            }
+            rollout = parsedRollout
+        }
         setIsFlagSaving(true)
         try {
-            const rollout = featureFlagForm.rolloutPercentage.trim()
-                ? Number(featureFlagForm.rolloutPercentage)
-                : null
             await adminAPI.upsertFeatureFlag(token, featureFlagForm.key.trim(), {
                 enabled: featureFlagForm.enabled,
                 rollout_percentage: rollout,
@@ -811,6 +818,7 @@ export default function AdminOperationsPage() {
                                                 type="number"
                                                 min={0}
                                                 max={100}
+                                                step={1}
                                                 value={featureFlagForm.rolloutPercentage}
                                                 onChange={(event) => setFeatureFlagForm((current) => ({ ...current, rolloutPercentage: event.target.value }))}
                                                 placeholder="灰度比例 %"

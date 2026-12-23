@@ -398,8 +398,14 @@ export const authAPI = {
         })
 
         if (!response.ok) {
-            const error = await response.json().catch(() => ({ detail: 'Login failed' }))
-            throw new Error(error.detail || 'Login failed')
+            const errorPayload = await response.json().catch(() => null)
+            const error = resolveApiError(errorPayload, response.status)
+            throw new ApiRequestError(
+                response.status,
+                error.message === `HTTP ${response.status}` ? 'Login failed' : error.message,
+                error.code,
+                error.positionPublicId,
+            )
         }
 
         return response.json()
@@ -1445,7 +1451,7 @@ export const positionsAPI = {
         eventPublicId: string,
         data: TradingPositionEventNarrativeUpdate
     ): Promise<LifecycleDetailResponse> => {
-        return fetchAPI(`/api/trading-positions/${positionPublicId}/events/${eventPublicId}`, {
+        return fetchAPI(`/api/trading-positions/${positionPublicId}/events/${eventPublicId}/narrative`, {
             method: 'PATCH',
             body: JSON.stringify(data),
         }, token)

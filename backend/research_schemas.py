@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ResearchSession = Literal["morning", "preopen", "intraday", "afterhours"]
 ResearchConfidence = Literal["high", "medium", "low"]
@@ -121,6 +121,11 @@ class PositionResearchLinkCreate(BaseModel):
     archive_url: Optional[str] = Field(default=None, max_length=500)
     published_at: Optional[str] = Field(default=None, max_length=64)
 
+    @field_validator("locator", "personal_plan", mode="before")
+    @classmethod
+    def _normalize_optional_text(cls, value):
+        return "" if value is None else value
+
 
 class PositionResearchLinkUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -168,6 +173,22 @@ class ResearchExecutionCheckCreate(BaseModel):
     brief_date: Optional[str] = Field(default=None, max_length=10)
     coverage_date: Optional[str] = Field(default=None, max_length=10)
     source_revision: Optional[str] = Field(default=None, max_length=64)
+
+    @field_validator(
+        "subject_label",
+        "personal_plan",
+        "reflection_note",
+        "next_improvement",
+        mode="before",
+    )
+    @classmethod
+    def _normalize_optional_text(cls, value):
+        return "" if value is None else value
+
+    @field_validator("linked_position_public_ids", mode="before")
+    @classmethod
+    def _normalize_linked_position_ids(cls, value):
+        return [] if value is None else value
 
 
 class ResearchExecutionCheckUpdate(BaseModel):

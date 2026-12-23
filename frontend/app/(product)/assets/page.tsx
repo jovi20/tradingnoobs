@@ -27,8 +27,15 @@ function SnapshotForm({ account, original, token, timeZone, onDone, onCancel }: 
     async function submit(event: FormEvent) {
         event.preventDefault()
         if (busy) return
+        const trimmedReason = reason.trim()
+        if (original && !trimmedReason) {
+            setError('请填写修订原因')
+            return
+        }
         setBusy(true); setError('')
-        const data: ValuationInput = { amount: amount.trim(), currency, as_of: asOf, note, ...(original ? { reason } : {}) }
+        const data: ValuationInput = original
+            ? { amount: amount.trim(), currency, as_of: asOf, note, reason: trimmedReason }
+            : { amount: amount.trim(), currency, as_of: asOf, note }
         const payload = JSON.stringify(data)
         if (retry.current?.payload !== payload) retry.current = { payload, key: crypto.randomUUID() }
         try {

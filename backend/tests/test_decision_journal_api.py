@@ -867,3 +867,57 @@ def test_baseline_openapi_includes_decisions_and_excludes_price_evidence():
     assert "MirrorOut" in schemas
     assert "ImpulseDetail" in schemas
     assert "TradeCandidateOut" in schemas
+
+
+def test_backfill_picker_minute_and_midnight_edge_cases(env):
+    client, sessions, user, *_ = env
+    # Switch profile timezone to Asia/Shanghai to verify midnight 00:xx and naive minute inputs.
+    with sessions() as db:
+        db_user = db.query(User).filter_by(id=user.id).one()
+        db_user.timezone = "Asia/Shanghai"
+        db.commit()
+    user.timezone = "Asia/Shanghai"
+
+    now = datetime(2026, 7, 24, 15, 0, tzinfo=timezone.utc)
+    with patch.object(decision_journal_service, "utc_now", return_value=now), patch.object(
+        decision_read_service, "utc_now", return_value=now
+    ):
+        # 1. Naive minute format emitted by DateTimePicker at midnight (00:05 Asia/Shanghai -> 16:05Z previous day).
+        r_minute = client.post(
+            "/api/decisions/impulses",
+            json=impulse_payload(
+                trigger_note="",
+                intent_note="",
+                seen_price=None,
+                backfill={"occurred_at": "2026-07-24T00:05", "reason": "盘后补记午夜冲动"},
+            ),
+            headers={"Idempotency-Key": "bf-shanghai-midnight"},
+        )
+        assert r_minute.status_code == 201, r_minute.text
+        data_minute = r_minute.json()
+        assert data_minute["entry_mode"] == "BACKFILL"
+        assert data_minute["occurred_at"] == "2026-07-23T16:05:00Z"
+
+        # 2. Untouched ISO UTC initial picker value slightly before now succeeds.
+        r_iso = client.post(
+            "/api/decisions/impulses",
+            json=impulse_payload(
+                trigger_note="",
+                intent_note="",
+                seen_price=None,
+                backfill={"occurred_at": "2026-07-24T14:59:30.123Z", "reason": "未改时间直接补记"},
+            ),
+            headers={"Idempotency-Key": "bf-iso-default"},
+        )
+        assert r_iso.status_code == 201, r_iso.text
+
+        # 3. Malformed 24:00 hour returns 422 with safe nested loc so frontend pinpoints the field.
+        r_bad_hour = client.post(
+            "/api/decisions/impulses",
+            json=impulse_payload(
+                backfill={"occurred_at": "2026-07-24T24:00", "reason": "非法 24 点"},
+            ),
+            headers={"Idempotency-Key": "bf-bad-24h"},
+        )
+        assert r_bad_hour.status_code == 422
+        assert r_bad_hour.json()["detail"][0]["loc"] == ["body", "backfill", "occurred_at"]

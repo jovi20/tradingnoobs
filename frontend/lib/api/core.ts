@@ -42,6 +42,105 @@ const LOCALIZED_API_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     STALE_IMPORT_PREVIEW: '预览内容已变化，请重新上传文件。',
 }
 
+const VALIDATION_LOC_PREFIXES = new Set(['body', 'query', 'path', 'header', 'cookie'])
+
+function extractValidationFieldPath(loc: unknown): string | null {
+    if (!Array.isArray(loc)) return null
+    const segments = loc
+        .map((part) => (
+            typeof part === 'number'
+                ? String(part)
+                : typeof part === 'string'
+                    ? part.trim()
+                    : ''
+        ))
+        .filter(Boolean)
+    if (segments.length > 0 && VALIDATION_LOC_PREFIXES.has(segments[0])) {
+        segments.shift()
+    }
+    return segments.length > 0 ? segments.join('.') : null
+}
+
+function describeValidationReason(item: { msg?: unknown; type?: unknown }): string | null {
+    const rawMsg = typeof item.msg === 'string' ? item.msg.trim() : ''
+    const rawType = typeof item.type === 'string' ? item.type.trim() : ''
+    if (rawType === 'missing' || rawMsg === 'Field required') {
+        return '缺少必填字段'
+    }
+    if (rawMsg && rawMsg !== 'Invalid request value') {
+        return rawMsg
+    }
+    if (rawType === 'string_too_long') return '内容超出长度限制'
+    if (rawType === 'string_too_short') return '内容不能为空或长度不足'
+    if (rawType === 'extra_forbidden') return '包含不支持的字段'
+    if (
+        rawType === 'greater_than'
+        || rawType === 'greater_than_equal'
+        || rawType === 'less_than'
+        || rawType === 'less_than_equal'
+    ) {
+        return '数值超出允许范围'
+    }
+    if (
+        rawType === 'decimal_parsing'
+        || rawType === 'decimal_type'
+        || rawType === 'int_parsing'
+        || rawType === 'int_from_float'
+    ) {
+        return '数字格式无效'
+    }
+    if (
+        rawType === 'datetime_parsing'
+        || rawType === 'datetime_from_date_parsing'
+        || rawType === 'date_parsing'
+        || rawType === 'date_from_datetime_parsing'
+    ) {
+        return '日期或时间格式无效'
+    }
+    if (rawMsg === 'Invalid request value' || rawType) {
+        return '参数校验失败'
+    }
+    return null
+}
+
+function formatValidationErrorArray(detail: unknown[]): string | null {
+    const entries: Array<{ reason: string; field: string | null }> = []
+    for (const rawItem of detail) {
+        if (!rawItem || typeof rawItem !== 'object') continue
+        const item = rawItem as { msg?: unknown; type?: unknown; loc?: unknown }
+        const reason = describeValidationReason(item)
+        if (!reason) continue
+        entries.push({ reason, field: extractValidationFieldPath(item.loc) })
+    }
+    if (entries.length === 0) return null
+
+    const grouped: Array<{ reason: string; fields: string[] }> = []
+    for (const entry of entries) {
+        const existing = grouped.find((group) => group.reason === entry.reason)
+        if (existing) {
+            if (entry.field && !existing.fields.includes(entry.field)) {
+                existing.fields.push(entry.field)
+            }
+        } else {
+            grouped.push({
+                reason: entry.reason,
+                fields: entry.field ? [entry.field] : [],
+            })
+        }
+    }
+
+    return grouped
+        .slice(0, 3)
+        .map(({ reason, fields }) => {
+            if (fields.length === 0) return reason
+            const displayed = fields.length > 4
+                ? `${fields.slice(0, 4).join('、')} 等 ${fields.length} 项`
+                : fields.join('、')
+            return `${reason}（${displayed}）`
+        })
+        .join('；')
+}
+
 export function resolveApiError(payload: unknown, status: number): {
     message: string
     code?: string
@@ -78,10 +177,8 @@ export function resolveApiError(payload: unknown, status: number): {
         if (code) return { message: code, code, positionPublicId }
     }
     if (Array.isArray(detail)) {
-        const validationMessage = detail.find(item => (
-            item && typeof item === 'object' && typeof (item as { msg?: unknown }).msg === 'string'
-        )) as { msg?: string } | undefined
-        if (validationMessage?.msg) return { message: validationMessage.msg }
+        const formatted = formatValidationErrorArray(detail)
+        if (formatted) return { message: formatted }
     }
 
     return { message: `HTTP ${status}` }

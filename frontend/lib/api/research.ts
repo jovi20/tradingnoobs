@@ -126,8 +126,8 @@ export interface PositionResearchLinkCreateInput {
     brief_id: string
     position_event_public_id?: string | null
     excerpt: string
-    locator?: string | null
-    personal_plan?: string | null
+    locator?: string
+    personal_plan?: string
     brief_date?: string | null
     coverage_date?: string | null
     source_revision?: string | null
@@ -164,13 +164,13 @@ export interface ResearchExecutionCheckItem {
 
 export interface ResearchExecutionCheckCreateInput {
     brief_id: string
-    subject_label?: string | null
+    subject_label?: string
     excerpt: string
-    personal_plan?: string | null
+    personal_plan?: string
     plan_timing?: ResearchPlanTiming
     execution_status: ResearchExecutionStatus
-    reflection_note?: string | null
-    next_improvement?: string | null
+    reflection_note?: string
+    next_improvement?: string
     linked_position_public_ids?: string[]
     brief_date?: string | null
     coverage_date?: string | null

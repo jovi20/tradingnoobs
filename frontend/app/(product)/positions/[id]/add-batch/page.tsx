@@ -85,20 +85,32 @@ export default function AddBatchPage() {
         setIsSubmitting(true)
 
         try {
+            const parsedPrice = Number(form.price)
+            const parsedQuantity = Number(form.quantity)
+            if (
+                !form.price.trim()
+                || !form.quantity.trim()
+                || !Number.isFinite(parsedPrice)
+                || parsedPrice <= 0
+                || !Number.isFinite(parsedQuantity)
+                || parsedQuantity <= 0
+            ) {
+                setError('价格和数量必须大于 0')
+                setIsSubmitting(false)
+                return
+            }
+
             // Validate exit quantity
-            if (form.type === 'EXIT') {
-                const qty = parseFloat(form.quantity)
-                if (qty > currentOpenQuantity) {
-                    setError(`平仓数量不能超过当前持仓 (${currentOpenQuantity})`)
-                    setIsSubmitting(false)
-                    return
-                }
+            if (form.type === 'EXIT' && parsedQuantity > currentOpenQuantity) {
+                setError(`平仓数量不能超过当前持仓 (${currentOpenQuantity})`)
+                setIsSubmitting(false)
+                return
             }
 
             const batchData: BatchCreate = {
                 type: form.type,
-                price: parseFloat(form.price),
-                quantity: parseFloat(form.quantity),
+                price: parsedPrice,
+                quantity: parsedQuantity,
                 time: form.time,
                 reason: form.reason || undefined,
                 emotion: form.emotion || undefined,
@@ -245,6 +257,7 @@ export default function AddBatchPage() {
                                 id="trade-price"
                                 required
                                 type="number"
+                                min="0.00000001"
                                 step="any"
                                 value={form.price}
                                 onChange={e => setForm({ ...form, price: e.target.value })}
@@ -265,6 +278,7 @@ export default function AddBatchPage() {
                                 id="trade-quantity"
                                 required
                                 type="number"
+                                min="0.00000001"
                                 step="any"
                                 value={form.quantity}
                                 onChange={e => setForm({ ...form, quantity: e.target.value })}

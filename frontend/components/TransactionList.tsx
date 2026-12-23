@@ -14,10 +14,17 @@ interface TransactionListProps {
 export function TransactionList({ token, transactions, onChanged }: TransactionListProps) {
     const [reversingId, setReversingId] = useState<string | null>(null)
     const [retryKeys, setRetryKeys] = useState<Record<string, string>>({})
+    const [error, setError] = useState('')
 
     const handleReverse = async (id: string) => {
         const reason = prompt('请输入冲正原因')
-        if (!reason?.trim()) return
+        const trimmedReason = reason?.trim() || ''
+        if (!trimmedReason) return
+        if (trimmedReason.length > 1000) {
+            setError('冲正原因不能超过 1000 个字符')
+            return
+        }
+        setError('')
         const key = retryKeys[id] || crypto.randomUUID()
         setRetryKeys((current) => ({ ...current, [id]: key }))
 
@@ -26,7 +33,7 @@ export function TransactionList({ token, transactions, onChanged }: TransactionL
             await accountsAPI.reverseTransaction(
                 token,
                 id,
-                { occurred_at: new Date().toISOString(), reason: reason.trim() },
+                { occurred_at: new Date().toISOString(), reason: trimmedReason },
                 key,
             )
             setRetryKeys((current) => {
@@ -35,9 +42,9 @@ export function TransactionList({ token, transactions, onChanged }: TransactionL
                 return next
             })
             onChanged()
-        } catch (error) {
-            console.error('Failed to reverse transaction:', error)
-            alert('冲正流水失败，请稍后重试')
+        } catch (err) {
+            console.error('Failed to reverse transaction:', err)
+            setError(err instanceof Error && err.message.trim() ? err.message : '冲正流水失败，请稍后重试')
         } finally {
             setReversingId(null)
         }
@@ -82,6 +89,11 @@ export function TransactionList({ token, transactions, onChanged }: TransactionL
 
     return (
         <div className="space-y-2">
+            {error && (
+                <p role="alert" className="rounded-md border border-loss/30 bg-loss/8 px-3 py-2 text-sm text-loss">
+                    {error}
+                </p>
+            )}
             {transactions.map(tx => (
                 <div key={tx.id} className="flex items-center justify-between p-3 border rounded-lg bg-card hover:bg-accent/50 transition-colors">
                     <div className="flex items-center gap-3">

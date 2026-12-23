@@ -433,6 +433,7 @@ export default function DailyPage() {
                                     <div className="space-y-2">
                                         <textarea
                                             value={newNote}
+                                            maxLength={500}
                                             onChange={(e) => setNewNote(e.target.value.slice(0, 500))}
                                             placeholder="记录今天的想法..."
                                             className="input w-full min-w-0 resize-none"

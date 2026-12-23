@@ -226,7 +226,12 @@ export default function PositionDetailPage() {
             : '成交'
         if (!window.confirm(`确定要撤销最近一次${action}吗？系统会重新计算持仓、手续费和盈亏，并保留原始记录。`)) return
         const reason = window.prompt('请输入撤销原因')
-        if (!reason?.trim()) return
+        const trimmedReason = reason?.trim() || ''
+        if (!trimmedReason) return
+        if (trimmedReason.length > 1000) {
+            alert('撤销原因不能超过 1000 个字符')
+            return
+        }
         const commandId = crypto.randomUUID()
 
         setIsReversingTruthEvent(true)
@@ -237,7 +242,7 @@ export default function PositionDetailPage() {
                 reversalAction.eventPublicId,
                 {
                     occurred_at: new Date().toISOString(),
-                    reason: reason.trim(),
+                    reason: trimmedReason,
                     note: `从持仓详情撤销${action}`,
                 },
                 commandId,
@@ -260,7 +265,12 @@ export default function PositionDetailPage() {
             return
         }
         const reason = window.prompt('请输入整仓作废原因')
-        if (!reason?.trim()) return
+        const trimmedReason = reason?.trim() || ''
+        if (!trimmedReason) return
+        if (trimmedReason.length > 1000) {
+            alert('整仓作废原因不能超过 1000 个字符')
+            return
+        }
         if (!window.confirm('整仓作废会撤销这笔持仓的全部成交和费用，并从统计中移除这笔交易。原始记录会保留。确定继续吗？')) return
         const commandId = crypto.randomUUID()
         setIsVoidingTruthPosition(true)
@@ -270,7 +280,7 @@ export default function PositionDetailPage() {
                 truthLifecycle.truthPositionPublicId,
                 {
                     occurred_at: new Date().toISOString(),
-                    reason: reason.trim(),
+                    reason: trimmedReason,
                 },
                 commandId,
                 commandId,

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import {
     buildResearchIndexViewModel,
@@ -17,6 +20,15 @@ import {
     parseInlineMarkdown,
     parseResearchMarkdown,
 } from '../lib/adapters/research-markdown.ts'
+import { resolveApiError } from '../lib/api/core.ts'
+import { researchAPI } from '../lib/api/research.ts'
+
+const testDir = dirname(fileURLToPath(import.meta.url))
+const frontendRoot = resolve(testDir, '..')
+
+function readSource(relativePath: string): string {
+    return readFileSync(resolve(frontendRoot, relativePath), 'utf8')
+}
 
 test('research adapter maps verdicts, coverage, revisions and review text faithfully', () => {
     assert.equal(verdictToTone('hit'), 'positive')
@@ -129,5 +141,145 @@ test('stage 2 research adapters map timing, execution status, plan timing, and u
     assert.equal(
         formatUsageSummary({ input_tokens: 410, output_tokens: 220, reasoning_tokens: 116, total_tokens: 746 }),
         '输入 410 · 输出 220 · 思考 116 · 合计 746 tok',
+    )
+})
+
+test('research forms send empty strings instead of null for non-nullable fields and align maxLength with backend', () => {
+    const checkSource = readSource('components/research/BriefExecutionCheckSection.tsx')
+    const linkSource = readSource('components/research/PositionResearchSection.tsx')
+
+    assert.doesNotMatch(checkSource, /subject_label:\s*subjectLabel\.trim\(\)\s*\|\|\s*null/)
+    assert.doesNotMatch(checkSource, /personal_plan:\s*personalPlan\.trim\(\)\s*\|\|\s*null/)
+    assert.doesNotMatch(checkSource, /reflection_note:\s*reflectionNote\.trim\(\)\s*\|\|\s*null/)
+    assert.doesNotMatch(checkSource, /next_improvement:\s*nextImprovement\.trim\(\)\s*\|\|\s*null/)
+    assert.match(checkSource, /id="check-subject"[\s\S]*?maxLength=\{80\}/)
+    assert.match(checkSource, /id="check-reflection"[\s\S]*?maxLength=\{3000\}/)
+    assert.match(checkSource, /id="check-improvement"[\s\S]*?maxLength=\{1000\}/)
+
+    assert.doesNotMatch(linkSource, /locator:\s*locator\.trim\(\)\s*\|\|\s*null/)
+    assert.doesNotMatch(linkSource, /personal_plan:\s*personalPlan\.trim\(\)\s*\|\|\s*null/)
+    assert.doesNotMatch(linkSource, /personal_plan:\s*editPlan\.trim\(\)\s*\|\|\s*null/)
+})
+
+test('researchAPI serializes empty string optional fields cleanly on create and update', async () => {
+    const originalFetch = globalThis.fetch
+    const bodies: Array<Record<string, unknown>> = []
+    globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>)
+        return new Response(JSON.stringify({ public_id: 'ok-1' }), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' },
+        })
+    }) as typeof fetch
+
+    try {
+        await researchAPI.createCheck(
+            {
+                brief_id: '2026-12-14-morning',
+                subject_label: '',
+                excerpt: '事后补记核对',
+                personal_plan: '',
+                plan_timing: 'POST_HOC',
+                execution_status: 'NO_ACTION_PLANNED',
+                reflection_note: '',
+                next_improvement: '',
+                linked_position_public_ids: [],
+            },
+            'tok',
+        )
+        await researchAPI.createPositionLink(
+            'pos-1',
+            {
+                brief_id: '2026-12-14-morning',
+                excerpt: '原文摘录',
+                locator: '',
+                personal_plan: '',
+            },
+            'tok',
+        )
+    } finally {
+        globalThis.fetch = originalFetch
+    }
+
+    assert.equal(bodies[0]?.subject_label, '')
+    assert.equal(bodies[0]?.personal_plan, '')
+    assert.equal(bodies[0]?.reflection_note, '')
+    assert.equal(bodies[0]?.next_improvement, '')
+    assert.equal(bodies[1]?.locator, '')
+    assert.equal(bodies[1]?.personal_plan, '')
+})
+
+test('resolveApiError surfaces field names from FastAPI 422 validation error arrays', () => {
+    assert.deepEqual(
+        resolveApiError(
+            {
+                detail: [
+                    { type: 'string_type', loc: ['body', 'subject_label'], msg: 'Invalid request value' },
+                    { type: 'string_type', loc: ['body', 'personal_plan'], msg: 'Invalid request value' },
+                ],
+            },
+            422,
+        ),
+        { message: '参数校验失败（subject_label、personal_plan）' },
+    )
+
+    assert.deepEqual(
+        resolveApiError(
+            {
+                detail: [
+                    { type: 'missing', loc: ['body', 'backfill', 'occurred_at'], msg: 'Field required' },
+                ],
+            },
+            422,
+        ),
+        { message: '缺少必填字段（backfill.occurred_at）' },
+    )
+
+    assert.deepEqual(
+        resolveApiError(
+            {
+                detail: [
+                    { type: 'string_too_long', loc: ['body', 'subject_label'], msg: 'Invalid request value' },
+                ],
+            },
+            422,
+        ),
+        { message: '内容超出长度限制（subject_label）' },
+    )
+
+    assert.deepEqual(
+        resolveApiError(
+            {
+                detail: [
+                    { type: 'datetime_from_date_parsing', loc: ['query', 'since'], msg: 'Invalid request value' },
+                ],
+            },
+            422,
+        ),
+        { message: '日期或时间格式无效（since）' },
+    )
+
+    assert.deepEqual(
+        resolveApiError(
+            {
+                detail: [
+                    { type: 'model_type', loc: ['body'], msg: 'Invalid request value' },
+                ],
+            },
+            422,
+        ),
+        { message: '参数校验失败' },
+    )
+
+    assert.deepEqual(
+        resolveApiError(
+            {
+                detail: [
+                    { loc: ['path', 'item_id'], msg: 'Custom validation detail' },
+                ],
+            },
+            422,
+        ),
+        { message: 'Custom validation detail（item_id）' },
     )
 })

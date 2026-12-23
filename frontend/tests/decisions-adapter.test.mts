@@ -219,7 +219,7 @@ test('empty mirror reports neutral summary without placeholder conclusions', () 
     assert.equal(formatMirrorCollapsedSummary(emptyMirror), '这个标的暂无过往冲动与成交记录')
 })
 
-test('error helpers localize WEEK_CLOSED and WEEKLY_CHECK_QUICK_NOT_ALLOWED', () => {
+test('error helpers localize WEEK_CLOSED, WEEKLY_CHECK_QUICK_NOT_ALLOWED, and specific validation reasons', () => {
     const weekClosed = new ApiRequestError(409, 'week closed', 'WEEK_CLOSED')
     assert.equal(isWeekClosedError(weekClosed), true)
     assert.match(formatDecisionApiError(weekClosed), /这一周已结束/)
@@ -228,4 +228,27 @@ test('error helpers localize WEEK_CLOSED and WEEKLY_CHECK_QUICK_NOT_ALLOWED', ()
     assert.equal(isWeekClosedError(quickDenied), false)
     assert.match(formatDecisionApiError(quickDenied), /不满足零成交一键完成条件/)
     assert.match(formatDecisionApiError(quickDenied), /trades=1/)
+
+    const backfillTimeError = new ApiRequestError(
+        422,
+        '补记发生时间必须早于当前时间且在 30 天内',
+        'DECISION_VALIDATION_FAILED',
+    )
+    assert.equal(formatDecisionApiError(backfillTimeError), '补记发生时间必须早于当前时间且在 30 天内')
+
+    const codeOnlyValidation = new ApiRequestError(422, 'DECISION_VALIDATION_FAILED', 'DECISION_VALIDATION_FAILED')
+    assert.equal(formatDecisionApiError(codeOnlyValidation), '请检查输入字段是否完整且符合要求。')
+
+    assert.match(
+        formatDecisionApiError(new ApiRequestError(422, 'Local time does not exist', 'NONEXISTENT_LOCAL_TIME')),
+        /夏令时切换不存在/,
+    )
+    assert.match(
+        formatDecisionApiError(new ApiRequestError(422, 'Local time is ambiguous', 'AMBIGUOUS_LOCAL_TIME')),
+        /夏令时回拨存在歧义/,
+    )
+    assert.match(
+        formatDecisionApiError(new ApiRequestError(428, 'Timezone required', 'TIMEZONE_REQUIRED')),
+        /个人时区/,
+    )
 })

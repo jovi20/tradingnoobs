@@ -56,7 +56,7 @@ test('account transaction controls use consistent Chinese copy', () => {
     assert.doesNotMatch(formSource, /\((?:Deposit|Withdrawal|Interest|Fee|Transfer In|Transfer Out)\)/)
     assert.doesNotMatch(listSource, /No transactions found|deleteTransaction|删除流水/)
     assert.match(formSource, /<option value="DEPOSIT">入金<\/option>/)
-    assert.match(formSource, /setFormData\(\(current\) => \(\{[\s\S]*?amount: 0,[\s\S]*?description: ''/)
+    assert.match(formSource, /setFormData\(\(current\) => \(\{[\s\S]*?amount: '',[\s\S]*?description: ''/)
     assert.match(listSource, /aria-label=\{`冲正\$\{getTypeLabel\(tx\.type\)\}流水`\}/)
     assert.match(listSource, /accountsAPI\.reverseTransaction/)
 })

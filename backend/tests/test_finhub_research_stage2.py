@@ -380,6 +380,199 @@ class FinhubStage2ResearchTests(unittest.TestCase):
                 self.assertEqual(r.status_code, 201)
                 self.assertEqual(r.json()["timing_status"], "UNKNOWN_TIMING")
 
+    def test_post_hoc_check_and_link_accept_empty_and_null_optional_fields_and_clearing_edits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_feed(root, published_at="2026-12-14T07:00:00+08:00")
+            settings = FinhubFeedSettings(finhub_feed_local_dir=str(root))
+            with patch("services.finhub_feed_service.get_finhub_feed_settings", return_value=settings):
+                # 1. POST_HOC check with explicit null optional fields (e.g. cached frontend) succeeds.
+                c_null = self.client.post(
+                    "/api/research/checks",
+                    headers=self.headers,
+                    json={
+                        "brief_id": "2026-12-14-morning",
+                        "subject_label": None,
+                        "excerpt": "事后补记核对（null 可选字段）",
+                        "personal_plan": None,
+                        "plan_timing": "POST_HOC",
+                        "execution_status": "NO_ACTION_PLANNED",
+                        "reflection_note": None,
+                        "next_improvement": None,
+                        "linked_position_public_ids": None,
+                    },
+                )
+                self.assertEqual(c_null.status_code, 201, c_null.text)
+                body_null = c_null.json()
+                self.assertEqual(body_null["plan_timing"], "POST_HOC")
+                self.assertEqual(body_null["subject_label"], "")
+                self.assertEqual(body_null["personal_plan"], "")
+                self.assertEqual(body_null["reflection_note"], "")
+                self.assertEqual(body_null["next_improvement"], "")
+                self.assertEqual(body_null["linked_position_public_ids"], [])
+
+                # 2. POST_HOC check with empty-string optional fields succeeds.
+                c_empty = self.client.post(
+                    "/api/research/checks",
+                    headers=self.headers,
+                    json={
+                        "brief_id": "2026-12-14-morning",
+                        "subject_label": "",
+                        "excerpt": "事后补记核对（空串可选字段）",
+                        "personal_plan": "",
+                        "plan_timing": "POST_HOC",
+                        "execution_status": "FOLLOWED",
+                        "reflection_note": "",
+                        "next_improvement": "",
+                        "linked_position_public_ids": [],
+                    },
+                )
+                self.assertEqual(c_empty.status_code, 201, c_empty.text)
+                check_id = c_empty.json()["public_id"]
+
+                # 3. Length limits still enforced with safe 422 loc.
+                c_too_long = self.client.post(
+                    "/api/research/checks",
+                    headers=self.headers,
+                    json={
+                        "brief_id": "2026-12-14-morning",
+                        "subject_label": "X" * 81,
+                        "excerpt": "超长主题",
+                        "plan_timing": "POST_HOC",
+                        "execution_status": "FOLLOWED",
+                    },
+                )
+                self.assertEqual(c_too_long.status_code, 422)
+                self.assertEqual(c_too_long.json()["detail"][0]["loc"], ["body", "subject_label"])
+
+                # 4. Populate, partially update (preserving omitted fields), then clear via "" and explicit null.
+                p_fill = self.client.patch(
+                    f"/api/research/checks/{check_id}",
+                    headers=self.headers,
+                    json={
+                        "subject_label": "MU",
+                        "personal_plan": "原定计划",
+                        "reflection_note": "自检说明",
+                        "next_improvement": "下一次规则",
+                    },
+                )
+                self.assertEqual(p_fill.status_code, 200, p_fill.text)
+                self.assertEqual(p_fill.json()["subject_label"], "MU")
+                self.assertEqual(p_fill.json()["personal_plan"], "原定计划")
+
+                p_partial = self.client.patch(
+                    f"/api/research/checks/{check_id}",
+                    headers=self.headers,
+                    json={"subject_label": "SKHY"},
+                )
+                self.assertEqual(p_partial.status_code, 200, p_partial.text)
+                self.assertEqual(p_partial.json()["subject_label"], "SKHY")
+                self.assertEqual(p_partial.json()["personal_plan"], "原定计划")
+                self.assertEqual(p_partial.json()["reflection_note"], "自检说明")
+                self.assertEqual(p_partial.json()["next_improvement"], "下一次规则")
+
+                p_clear_empty = self.client.patch(
+                    f"/api/research/checks/{check_id}",
+                    headers=self.headers,
+                    json={
+                        "subject_label": "",
+                        "personal_plan": "",
+                        "reflection_note": "",
+                        "next_improvement": "",
+                    },
+                )
+                self.assertEqual(p_clear_empty.status_code, 200, p_clear_empty.text)
+                self.assertEqual(p_clear_empty.json()["subject_label"], "")
+                self.assertEqual(p_clear_empty.json()["personal_plan"], "")
+                self.assertEqual(p_clear_empty.json()["reflection_note"], "")
+                self.assertEqual(p_clear_empty.json()["next_improvement"], "")
+
+                self.client.patch(
+                    f"/api/research/checks/{check_id}",
+                    headers=self.headers,
+                    json={"personal_plan": "临时计划", "reflection_note": "临时说明"},
+                )
+                p_clear_null = self.client.patch(
+                    f"/api/research/checks/{check_id}",
+                    headers=self.headers,
+                    json={"personal_plan": None, "reflection_note": None},
+                )
+                self.assertEqual(p_clear_null.status_code, 200, p_clear_null.text)
+                self.assertEqual(p_clear_null.json()["personal_plan"], "")
+                self.assertEqual(p_clear_null.json()["reflection_note"], "")
+
+                # 5. Position research link accepts explicit null and "" for locator & personal_plan.
+                l_null = self.client.post(
+                    f"/api/research/positions/{self.past_pos_id}/links",
+                    headers=self.headers,
+                    json={
+                        "brief_id": "2026-12-14-morning",
+                        "excerpt": "手写摘录（null 可选字段）",
+                        "locator": None,
+                        "personal_plan": None,
+                    },
+                )
+                self.assertEqual(l_null.status_code, 201, l_null.text)
+                self.assertEqual(l_null.json()["locator"], "")
+                self.assertEqual(l_null.json()["personal_plan"], "")
+                self.assertFalse(l_null.json()["is_plan_retroactive"])
+
+                l_empty = self.client.post(
+                    f"/api/research/positions/{self.past_pos_id}/links",
+                    headers=self.headers,
+                    json={
+                        "brief_id": "2026-12-14-morning",
+                        "excerpt": "手写摘录（空串可选字段）",
+                        "locator": "",
+                        "personal_plan": "",
+                    },
+                )
+                self.assertEqual(l_empty.status_code, 201, l_empty.text)
+                link_id = l_empty.json()["public_id"]
+
+                # 6. Clearing personal_plan via "" or null clears text and resets is_plan_retroactive.
+                lp_set = self.client.patch(
+                    f"/api/research/links/{link_id}",
+                    headers=self.headers,
+                    json={"locator": "call.claim", "personal_plan": "事后补录计划"},
+                )
+                self.assertEqual(lp_set.status_code, 200, lp_set.text)
+                self.assertEqual(lp_set.json()["personal_plan"], "事后补录计划")
+                self.assertTrue(lp_set.json()["is_plan_retroactive"])
+
+                lp_omit = self.client.patch(
+                    f"/api/research/links/{link_id}",
+                    headers=self.headers,
+                    json={"excerpt": "更新摘录但保留计划"},
+                )
+                self.assertEqual(lp_omit.status_code, 200, lp_omit.text)
+                self.assertEqual(lp_omit.json()["personal_plan"], "事后补录计划")
+                self.assertEqual(lp_omit.json()["locator"], "call.claim")
+
+                lp_clear_empty = self.client.patch(
+                    f"/api/research/links/{link_id}",
+                    headers=self.headers,
+                    json={"personal_plan": "", "locator": ""},
+                )
+                self.assertEqual(lp_clear_empty.status_code, 200, lp_clear_empty.text)
+                self.assertEqual(lp_clear_empty.json()["personal_plan"], "")
+                self.assertEqual(lp_clear_empty.json()["locator"], "")
+                self.assertFalse(lp_clear_empty.json()["is_plan_retroactive"])
+
+                self.client.patch(
+                    f"/api/research/links/{link_id}",
+                    headers=self.headers,
+                    json={"personal_plan": "再次补录"},
+                )
+                lp_clear_null = self.client.patch(
+                    f"/api/research/links/{link_id}",
+                    headers=self.headers,
+                    json={"personal_plan": None},
+                )
+                self.assertEqual(lp_clear_null.status_code, 200, lp_clear_null.text)
+                self.assertEqual(lp_clear_null.json()["personal_plan"], "")
+                self.assertFalse(lp_clear_null.json()["is_plan_retroactive"])
+
 
 if __name__ == "__main__":
     unittest.main()

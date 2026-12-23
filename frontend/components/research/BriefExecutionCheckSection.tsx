@@ -127,13 +127,13 @@ export function BriefExecutionCheckSection({ brief }: BriefExecutionCheckSection
                 const updated = await researchAPI.updateCheck(
                     editingId,
                     {
-                        subject_label: subjectLabel.trim() || null,
+                        subject_label: subjectLabel.trim(),
                         excerpt: excerpt.trim(),
-                        personal_plan: personalPlan.trim() || null,
+                        personal_plan: personalPlan.trim(),
                         plan_timing: planTiming,
                         execution_status: executionStatus,
-                        reflection_note: reflectionNote.trim() || null,
-                        next_improvement: nextImprovement.trim() || null,
+                        reflection_note: reflectionNote.trim(),
+                        next_improvement: nextImprovement.trim(),
                         linked_position_public_ids: linkedPositionIds,
                     },
                     token,
@@ -143,13 +143,13 @@ export function BriefExecutionCheckSection({ brief }: BriefExecutionCheckSection
                 const created = await researchAPI.createCheck(
                     {
                         brief_id: brief.id,
-                        subject_label: subjectLabel.trim() || null,
+                        subject_label: subjectLabel.trim(),
                         excerpt: excerpt.trim(),
-                        personal_plan: personalPlan.trim() || null,
+                        personal_plan: personalPlan.trim(),
                         plan_timing: planTiming,
                         execution_status: executionStatus,
-                        reflection_note: reflectionNote.trim() || null,
-                        next_improvement: nextImprovement.trim() || null,
+                        reflection_note: reflectionNote.trim(),
+                        next_improvement: nextImprovement.trim(),
                         linked_position_public_ids: linkedPositionIds,
                         brief_date: brief.date,
                         coverage_date: brief.coverage_date,
@@ -223,7 +223,7 @@ export function BriefExecutionCheckSection({ brief }: BriefExecutionCheckSection
                                 type="text"
                                 value={subjectLabel}
                                 onChange={(e) => setSubjectLabel(e.target.value)}
-                                maxLength={120}
+                                maxLength={80}
                                 placeholder="例如：MU / 总体仓位 / 溢价禁追纪律"
                                 className="w-full rounded-lg border border-line bg-panel px-3 py-2 text-xs text-ink focus:border-line-strong focus:outline-none"
                             />
@@ -335,7 +335,7 @@ export function BriefExecutionCheckSection({ brief }: BriefExecutionCheckSection
                                 value={reflectionNote}
                                 onChange={(e) => setReflectionNote(e.target.value)}
                                 rows={2}
-                                maxLength={4000}
+                                maxLength={3000}
                                 placeholder="当天实际发生了什么、情绪如何、为什么做到或没做到？"
                                 className="w-full rounded-lg border border-line bg-panel p-2.5 text-xs leading-5 text-ink focus:border-line-strong focus:outline-none"
                             />
@@ -351,7 +351,7 @@ export function BriefExecutionCheckSection({ brief }: BriefExecutionCheckSection
                             type="text"
                             value={nextImprovement}
                             onChange={(e) => setNextImprovement(e.target.value)}
-                            maxLength={2000}
+                            maxLength={1000}
                             placeholder="例如：下单前先在持仓页写下禁追线并核对最新溢价"
                             className="w-full rounded-lg border border-line bg-panel px-3 py-2 text-xs text-ink focus:border-line-strong focus:outline-none"
                         />

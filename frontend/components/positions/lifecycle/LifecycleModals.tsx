@@ -91,7 +91,7 @@ export function LifecycleModals(props: LifecycleModalsProps) {
                                         <select
                                             id="narrative-confidence"
                                             value={draft.confidence ?? ''}
-                                            onChange={(event) => update({ confidence: Number(event.target.value) })}
+                                            onChange={(event) => update({ confidence: event.target.value ? Number(event.target.value) : undefined })}
                                             className="input"
                                         >
                                             <option value="" disabled>未填写</option>

@@ -1,9 +1,12 @@
+'use client'
+
 import { useState } from 'react'
+import { useAuth } from '@/contexts/AuthContext'
 import {
     accountsAPI,
     type JournalTransactionCreateType,
-    type TransactionCreate,
 } from '@/lib/api'
+import { journalTimeInput } from '@/lib/journal-time'
 import { Loader2, Plus } from 'lucide-react'
 import { getCurrencySymbol } from '@/lib/symbolUtils'
 
@@ -11,42 +14,74 @@ interface TransactionFormProps {
     token: string
     accountId: number | string
     currency: string
+    timeZone?: string
     onSuccess: () => void
     onCancel?: () => void
 }
 
-export function TransactionForm({ token, accountId, currency, onSuccess, onCancel }: TransactionFormProps) {
+interface TransactionFormState {
+    type: JournalTransactionCreateType
+    amount: string
+    date: string
+    description: string
+}
+
+function defaultTransactionDate(timeZone: string): string {
+    return journalTimeInput(new Date().toISOString(), timeZone).slice(0, 16)
+}
+
+export function TransactionForm({ token, accountId, currency, timeZone, onSuccess, onCancel }: TransactionFormProps) {
+    const { user } = useAuth()
+    const effectiveTimeZone = timeZone || user?.timezone || 'UTC'
     const [isSubmitting, setIsSubmitting] = useState(false)
+    const [error, setError] = useState('')
     const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
-    const [formData, setFormData] = useState<TransactionCreate>({
+    const [formData, setFormData] = useState<TransactionFormState>(() => ({
         type: 'DEPOSIT',
-        amount: 0,
-        currency: currency,
-        date: new Date().toISOString().slice(0, 16), // YYYY-MM-DDTHH:mm
-        description: ''
-    })
+        amount: '',
+        date: defaultTransactionDate(effectiveTimeZone),
+        description: '',
+    }))
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
+        setError('')
+
+        const parsedAmount = Number(formData.amount.trim())
+        if (!formData.amount.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+            setError('金额必须大于 0')
+            return
+        }
+        if (!formData.date.trim()) {
+            setError('请选择日期与时间')
+            return
+        }
+
         setIsSubmitting(true)
         try {
             await accountsAPI.createTransaction(
                 token,
                 accountId,
-                { ...formData, currency },
+                {
+                    type: formData.type,
+                    amount: parsedAmount,
+                    currency,
+                    date: formData.date,
+                    description: formData.description.trim(),
+                },
                 idempotencyKey,
             )
             setFormData((current) => ({
                 ...current,
-                amount: 0,
-                date: new Date().toISOString().slice(0, 16),
+                amount: '',
+                date: defaultTransactionDate(effectiveTimeZone),
                 description: '',
             }))
             setIdempotencyKey(crypto.randomUUID())
             onSuccess()
-        } catch (error) {
-            console.error('Failed to create transaction:', error)
-            alert('添加流水失败，请稍后重试')
+        } catch (err) {
+            console.error('Failed to create transaction:', err)
+            setError(err instanceof Error && err.message.trim() ? err.message : '添加流水失败，请稍后重试')
         } finally {
             setIsSubmitting(false)
         }
@@ -79,11 +114,13 @@ export function TransactionForm({ token, accountId, currency, onSuccess, onCance
                         <input
                             id="transaction-amount"
                             type="number"
-                            step="0.01"
+                            step="any"
+                            min="0.00000001"
                             required
-                            className="w-full p-2 border rounded-md bg-background pl-8"
+                            placeholder="0.00"
+                            className="w-full p-2 border rounded-md bg-background pl-8 tn-nums"
                             value={formData.amount}
-                            onChange={e => setFormData({ ...formData, amount: parseFloat(e.target.value) })}
+                            onChange={e => setFormData({ ...formData, amount: e.target.value })}
                         />
                         <span className="absolute left-3 top-2 text-muted-foreground">{getCurrencySymbol(currency)}</span>
                     </div>
@@ -113,6 +150,12 @@ export function TransactionForm({ token, accountId, currency, onSuccess, onCance
                     placeholder="例如：每月入金"
                 />
             </div>
+
+            {error && (
+                <p role="alert" className="rounded-md border border-loss/30 bg-loss/8 px-3 py-2 text-sm text-loss">
+                    {error}
+                </p>
+            )}
 
             <div className="flex justify-end gap-2 pt-4">
                 {onCancel && (

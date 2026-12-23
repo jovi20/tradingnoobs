@@ -31,7 +31,7 @@ export default function AccountDetailPage() {
     const params = useParams()
     const id = params.id as string
     const router = useRouter()
-    const { token } = useAuth()
+    const { token, user } = useAuth()
 
     const [account, setAccount] = useState<TradingAccountViewModel | null>(null)
     const [transactions, setTransactions] = useState<TransactionViewModel[]>([])
@@ -227,6 +227,7 @@ export default function AccountDetailPage() {
                                             token={token!}
                                             accountId={account.routeId}
                                             currency={account.currency}
+                                            timeZone={user?.timezone}
                                             onSuccess={refreshData}
                                         />
                                     ) : (
@@ -263,6 +264,7 @@ export default function AccountDetailPage() {
                                 <input
                                     id="account-name"
                                     required
+                                    maxLength={100}
                                     className="input text-sm"
                                     value={form.name}
                                     onChange={e => setForm({ ...form, name: e.target.value })}
@@ -274,6 +276,7 @@ export default function AccountDetailPage() {
                                 <input
                                     id="account-broker"
                                     required
+                                    maxLength={50}
                                     className="input text-sm"
                                     value={form.broker}
                                     onChange={e => setForm({ ...form, broker: e.target.value })}

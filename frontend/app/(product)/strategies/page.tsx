@@ -9,6 +9,7 @@ import { strategiesAPI, Strategy, StrategyCreate, ChecklistItem } from '@/lib/ap
 
 import { PageFrame } from '@/components/ui/PageFrame'
 import { Button } from '@/components/ui/Button'
+import { Callout } from '@/components/ui/Callout'
 import { Input, Textarea, Field } from '@/components/ui/Input'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { EmptyStatePanel } from '@/components/ui/EmptyStatePanel'
@@ -106,15 +107,19 @@ export default function StrategiesPage() {
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [editingStrategy, setEditingStrategy] = useState<Strategy | null>(null)
     const [form, setForm] = useState<StrategyCreate>(emptyForm)
+    const [pageError, setPageError] = useState('')
+    const [formError, setFormError] = useState('')
 
     const fetchStrategies = async () => {
         if (!token) return
         try {
             setIsLoading(true)
+            setPageError('')
             const data = await strategiesAPI.list(token)
             setStrategies(data)
         } catch (err) {
             console.error(err)
+            setPageError(err instanceof Error && err.message.trim() ? err.message : '加载策略失败，请稍后重试')
         } finally {
             setIsLoading(false)
         }
@@ -135,6 +140,7 @@ export default function StrategiesPage() {
     const openCreateModal = () => {
         setEditingStrategy(null)
         setForm(emptyForm)
+        setFormError('')
         setShowModal(true)
     }
 
@@ -149,22 +155,35 @@ export default function StrategiesPage() {
             symbols: strategy.symbols || [],
             checklist_items: strategy.checklist_items || [],
         })
+        setFormError('')
         setShowModal(true)
     }
 
     const handleSubmit = async () => {
-        if (!token || !form.name) return
+        if (!token) return
+        const trimmedName = form.name.trim()
+        if (!trimmedName) {
+            setFormError('请填写策略名称')
+            return
+        }
+        if (trimmedName.length > 100) {
+            setFormError('策略名称不能超过 100 个字符')
+            return
+        }
+        setFormError('')
         setIsSubmitting(true)
         try {
+            const payload = { ...form, name: trimmedName }
             if (editingStrategy) {
-                await strategiesAPI.update(token, editingStrategy.id, form)
+                await strategiesAPI.update(token, editingStrategy.id, payload)
             } else {
-                await strategiesAPI.create(token, form)
+                await strategiesAPI.create(token, payload)
             }
             setShowModal(false)
             fetchStrategies()
         } catch (err) {
             console.error(err)
+            setFormError(err instanceof Error && err.message.trim() ? err.message : '保存策略失败，请稍后重试')
         } finally {
             setIsSubmitting(false)
         }
@@ -173,11 +192,13 @@ export default function StrategiesPage() {
     const handleDelete = async (strategy: Strategy) => {
         if (!token) return
         if (!confirm(`确定要删除策略“${strategy.name}”吗？`)) return
+        setPageError('')
         try {
             await strategiesAPI.delete(token, strategy.id)
             fetchStrategies()
         } catch (err) {
             console.error(err)
+            setPageError(err instanceof Error && err.message.trim() ? err.message : '删除策略失败，请稍后重试')
         }
     }
 
@@ -208,6 +229,12 @@ export default function StrategiesPage() {
                     </Button>
                 </div>
 
+                {pageError && (
+                    <div role="alert">
+                        <Callout kind="error">{pageError}</Callout>
+                    </div>
+                )}
+
                 {strategies.length === 0 ? (
                     <EmptyStatePanel
                         icon={<Layers className="h-10 w-10" />}
@@ -237,7 +264,7 @@ export default function StrategiesPage() {
 
                     <div className="space-y-4">
                         <Field label="策略名称 *" htmlFor="name">
-                            <Input id="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="例如：趋势突破策略" />
+                            <Input id="name" maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="例如：趋势突破策略" />
                         </Field>
                         <Field label="策略描述" htmlFor="desc">
                             <Textarea id="desc" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="简要描述策略的核心逻辑..." />
@@ -332,9 +359,15 @@ export default function StrategiesPage() {
                         </div>
                     </div>
 
+                    {formError && (
+                        <div role="alert">
+                            <Callout kind="error">{formError}</Callout>
+                        </div>
+                    )}
+
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setShowModal(false)}>取消</Button>
-                        <Button onClick={handleSubmit} loading={isSubmitting} disabled={!form.name}>
+                        <Button onClick={handleSubmit} loading={isSubmitting} disabled={!form.name.trim()}>
                             {editingStrategy ? '保存修改' : '创建策略'}
                         </Button>
                     </DialogFooter>

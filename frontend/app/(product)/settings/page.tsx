@@ -77,6 +77,7 @@ export default function SettingsPage() {
     const [settings, setSettings] = useState<SettingsPageState>({})
     const [accounts, setAccounts] = useState<TradingAccountViewModel[]>([])
     const [isAccountFormOpen, setIsAccountFormOpen] = useState(false)
+    const [accountFormError, setAccountFormError] = useState('')
     const [accountForm, setAccountForm] = useState<TradingAccountCreate>({
         name: '',
         broker: '',
@@ -286,6 +287,7 @@ export default function SettingsPage() {
     }
 
     const handleOpenAddAccount = () => {
+        setAccountFormError('')
         setAccountForm({
             name: '',
             broker: '',
@@ -300,12 +302,15 @@ export default function SettingsPage() {
         event.preventDefault()
         if (!token) return
         setError('')
+        setAccountFormError('')
         try {
             const created = await accountsAPI.create(token, accountForm)
             setAccounts([adaptTradingAccount(created), ...accounts])
             setIsAccountFormOpen(false)
         } catch (err: unknown) {
-            setError(getLocalizedUiError(err, '保存账户失败，请稍后重试'))
+            const msg = getLocalizedUiError(err, '保存账户失败，请稍后重试')
+            setAccountFormError(msg)
+            setError(msg)
         }
     }
 
@@ -662,6 +667,7 @@ export default function SettingsPage() {
                                     <span className="mb-1.5 block text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">账户名称</span>
                                     <input
                                         required
+                                        maxLength={100}
                                         className="input text-sm"
                                         value={accountForm.name}
                                         onChange={(event) => setAccountForm({ ...accountForm, name: event.target.value })}
@@ -672,6 +678,7 @@ export default function SettingsPage() {
                                     <span className="mb-1.5 block text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">券商</span>
                                     <input
                                         required
+                                        maxLength={50}
                                         className="input text-sm"
                                         value={accountForm.broker}
                                         onChange={(event) => setAccountForm({ ...accountForm, broker: event.target.value })}
@@ -711,6 +718,11 @@ export default function SettingsPage() {
                                         placeholder="用途、账户范围或风控备注"
                                     />
                                 </label>
+                                {accountFormError && (
+                                    <p role="alert" className="sm:col-span-2 rounded-md border border-loss/30 bg-loss/8 px-3 py-2 text-sm text-loss">
+                                        {accountFormError}
+                                    </p>
+                                )}
                             </div>
 
                             <div className="flex justify-end gap-2 border-t border-line p-5">

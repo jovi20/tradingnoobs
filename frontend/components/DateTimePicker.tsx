@@ -5,7 +5,7 @@ import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterv
 import { zhCN } from 'date-fns/locale'
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
 
-import { tradeTimeMinute } from '@/lib/journal-time'
+import { normalizePickerLocalMinute, tradeTimeMinute } from '@/lib/journal-time'
 
 interface DateTimePickerProps {
     timeZone: string | undefined
@@ -30,7 +30,9 @@ export default function DateTimePicker({ value, onChange, label, required, timeZ
 
     const togglePicker = () => {
         if (!isOpen) {
+            if (!minute) return
             const [day, time] = minute.split('T')
+            if (!day || !time) return
             setCurrentMonth(new Date(day + 'T12:00:00'))
             setSelectedDay(day)
             setTimeValue(time)
@@ -49,12 +51,13 @@ export default function DateTimePicker({ value, onChange, label, required, timeZ
         return () => document.removeEventListener('mousedown', handleClickOutside)
     }, [])
 
+    const normalizedPendingValue = normalizePickerLocalMinute(selectedDay, timeValue)
+
     const handleConfirm = () => {
-        if (!timeValue) return
-        const next = selectedDay + 'T' + timeValue
+        if (!normalizedPendingValue) return
         // Keep the original offset, seconds and milliseconds on a no-op.
         // For edits the API resolves profile-local time and rejects DST gaps/folds.
-        if (next !== minute) onChange(next)
+        if (normalizedPendingValue !== minute) onChange(normalizedPendingValue)
         setIsOpen(false)
     }
 
@@ -159,7 +162,7 @@ export default function DateTimePicker({ value, onChange, label, required, timeZ
                 </button>
                 <button
                     type="button"
-                    disabled={!timeValue}
+                    disabled={!normalizedPendingValue}
                     onClick={handleConfirm}
                     className="flex-1 py-2 rounded-md text-sm bg-ink text-canvas font-medium hover:bg-ink-soft transition-colors"
                 >

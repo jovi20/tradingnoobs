@@ -29,13 +29,16 @@ export interface ValuationOverview {
     missing_account_count: number
     stale_account_count: number
 }
-export interface ValuationInput {
+export interface ValuationCreateInput {
     amount: string
     currency: ValuationCurrency
     as_of: string
     note: string
-    reason?: string
 }
+export interface ValuationRevisionInput extends ValuationCreateInput {
+    reason: string
+}
+export type ValuationInput = ValuationCreateInput | ValuationRevisionInput
 export const accountValuationsAPI = {
     overview: (token: string) => fetchAPI<ValuationOverview>('/account-valuations', {}, token),
     history: (accountId: string, token: string) => fetchAPI<AccountValuation[]>(`/account-valuations/accounts/${encodeURIComponent(accountId)}`, {}, token),

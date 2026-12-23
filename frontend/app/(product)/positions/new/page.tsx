@@ -281,8 +281,17 @@ export default function NewPositionPage() {
     }, [token, identitySnapshot])
 
     const prepareForSubmission = (candidate: NewPositionFormState): NormalizedNewPositionFormState | null => {
-        if (!candidate.entry_price || !candidate.quantity) {
-            setError('请输入价格和数量')
+        const entryPrice = Number(candidate.entry_price)
+        const quantity = Number(candidate.quantity)
+        if (
+            !candidate.entry_price
+            || !candidate.quantity
+            || !Number.isFinite(entryPrice)
+            || entryPrice <= 0
+            || !Number.isFinite(quantity)
+            || quantity <= 0
+        ) {
+            setError('入场价格和数量必须大于 0')
             return null
         }
         const identityError = getIdentityValidationError(candidate)
@@ -694,6 +703,7 @@ export default function NewPositionPage() {
                                 id="position-entry-price"
                                 required
                                 type="number"
+                                min="0.00000001"
                                 step="any"
                                 value={form.entry_price}
                                 onChange={e => setForm({ ...form, entry_price: e.target.value })}
@@ -707,6 +717,7 @@ export default function NewPositionPage() {
                                 id="position-quantity"
                                 required
                                 type="number"
+                                min="0.00000001"
                                 step="any"
                                 value={form.quantity}
                                 onChange={e => setForm({ ...form, quantity: e.target.value })}

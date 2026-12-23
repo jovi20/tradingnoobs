@@ -132,8 +132,8 @@ export function PositionResearchSection({
                     brief_id: targetBriefId,
                     position_event_public_id: selectedEventId || null,
                     excerpt: excerpt.trim(),
-                    locator: locator.trim() || null,
-                    personal_plan: personalPlan.trim() || null,
+                    locator: locator.trim(),
+                    personal_plan: personalPlan.trim(),
                     brief_date: selectedBrief?.date ?? null,
                     coverage_date: selectedBrief?.coverage_date ?? null,
                     brief_title: selectedBrief?.title ?? null,
@@ -174,7 +174,7 @@ export function PositionResearchSection({
                 linkPublicId,
                 {
                     excerpt: editExcerpt.trim(),
-                    personal_plan: editPlan.trim() || null,
+                    personal_plan: editPlan.trim(),
                 },
                 token,
             )
@@ -264,6 +264,7 @@ export function PositionResearchSection({
                                     type="text"
                                     value={manualBriefId}
                                     onChange={(e) => setManualBriefId(e.target.value)}
+                                    maxLength={80}
                                     placeholder={isLoadingBriefs ? '正在读取 Finhub 列表…' : '输入报告 ID，如 2026-12-14-morning'}
                                     className="w-full rounded-lg border border-line bg-panel px-3 py-2 font-mono text-xs text-ink focus:border-line-strong focus:outline-none"
                                 />
@@ -455,12 +456,14 @@ export function PositionResearchSection({
                                             value={editExcerpt}
                                             onChange={(e) => setEditExcerpt(e.target.value)}
                                             rows={3}
+                                            maxLength={2000}
                                             className="w-full rounded-lg border border-line bg-panel p-2 text-xs text-ink"
                                         />
                                         <textarea
                                             value={editPlan}
                                             onChange={(e) => setEditPlan(e.target.value)}
                                             rows={2}
+                                            maxLength={2000}
                                             placeholder="本人计划 / 纪律（选填）"
                                             className="w-full rounded-lg border border-line bg-panel p-2 text-xs text-ink"
                                         />

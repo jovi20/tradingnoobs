@@ -124,6 +124,10 @@ export function ImpulseForm({
         }
 
         const trimmedBackfillReason = backfillReason.trim()
+        if (isBackfill && !backfillOccurredAt.trim()) {
+            setError('补记模式必须选择冲动发生时间。')
+            return
+        }
         if (isBackfill && !trimmedBackfillReason) {
             setError('补记模式必须写明补记原因。')
             return
