@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { AccountValuation, ValuationAccount } from '../lib/api/account-valuations'
+import { guardOpenApiWriteRequest } from './openapi-mock-guard'
 
 async function install(page: Page, empty = false, failAfterSave = false) {
     const accounts: ValuationAccount[] = empty ? [] : ['IBKR', 'Binance', 'Kraken'].map(name => ({ public_id: name.toLowerCase(), name, broker: name, latest: null, stale: false }))
@@ -15,7 +16,9 @@ async function install(page: Page, empty = false, failAfterSave = false) {
     }
     await page.addInitScript(() => localStorage.setItem('tradingnoobs_token', 'browser-test-token'))
     await page.route('**/api/**', async route => {
-        const path = new URL(route.request().url()).pathname
+        const url = new URL(route.request().url())
+        const path = url.pathname
+        if (!(await guardOpenApiWriteRequest(route, url))) return
         const reply = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
         if (path === '/api/auth/me') return reply({ id: 1, public_id: 'user', email: 'test@example.com', role: 'user', timezone: 'Asia/Shanghai', status: 'ACTIVE', is_active: true })
         if (path === '/api/settings') return reply({ id: 1, user_id: 1, theme: 'light' })

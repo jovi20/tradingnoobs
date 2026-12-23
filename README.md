@@ -102,6 +102,7 @@ PYTHONPATH=backend backend/venv/bin/python -m pytest backend/tests -q
 ```bash
 cd frontend
 npm run check:release-contract
+npm run check:openapi-types
 npm test
 npm run typecheck
 npm run lint
@@ -131,10 +132,11 @@ bash -n start.sh
 
 ### OpenAPI 有意变更时
 
-重新生成并审阅基线快照：
+重新生成并审阅基线快照与前端生成类型：
 
 ```bash
 backend/venv/bin/python backend/scripts/generate_openapi_snapshot.py
+cd frontend && npm run generate:openapi-types
 ```
 
 ## 维护约定

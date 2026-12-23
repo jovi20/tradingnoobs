@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 
 import type { LifecycleDetailResponse } from '../lib/read-models'
+import { guardOpenApiWriteRequest } from './openapi-mock-guard'
 
 const user = {
     id: 1,
@@ -170,6 +171,7 @@ async function installApi(page: Page, handler: ApiHandler) {
     })
     await page.route('**/api/**', async route => {
         const url = new URL(route.request().url())
+        if (!(await guardOpenApiWriteRequest(route, url))) return
         if (await handler(route, url)) return
         if (url.pathname === '/api/auth/me') {
             await fulfillJson(route, user)
@@ -587,7 +589,7 @@ for (const confidence of [undefined, 4]) {
                 await fulfillJson(route, current)
                 return true
             }
-            if (url.pathname === `/api/trading-positions/${existingPosition.truth_position_public_id}/events/${node.node_public_id}` && route.request().method() === 'PATCH') {
+            if (url.pathname === `/api/trading-positions/${existingPosition.truth_position_public_id}/events/${node.node_public_id}/narrative` && route.request().method() === 'PATCH') {
                 const payload = route.request().postDataJSON()
                 writes.push(payload)
                 node.summary = payload.reason

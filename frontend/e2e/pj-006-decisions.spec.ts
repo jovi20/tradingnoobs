@@ -7,6 +7,7 @@ import type {
     WeeklyCheckDetail,
     WeeklyCurrentOut,
 } from '../lib/api/decisions'
+import { guardOpenApiWriteRequest } from './openapi-mock-guard'
 
 function createMockDecisionState() {
     const week = {
@@ -112,6 +113,9 @@ function createMockDecisionState() {
     const impulseSummaries: ImpulseSummary[] = [pastAbandoned, ...overdueImpulses]
     let weeklyCheck: WeeklyCheckDetail | null = null
     const idempotencyKeys: Array<{ path: string; key: string | undefined }> = []
+    const impulseCreatePayloads: Array<Record<string, unknown>> = []
+    const openApiViolations: string[] = []
+    let createdImpulseSeq = 0
     let priceEvidenceRequestCount = 0
 
     return {
@@ -136,6 +140,12 @@ function createMockDecisionState() {
             weeklyCheck = check
         },
         idempotencyKeys,
+        impulseCreatePayloads,
+        openApiViolations,
+        nextImpulseId: () => {
+            createdImpulseSeq += 1
+            return `imp-new-${createdImpulseSeq}`
+        },
         incPriceEvidenceRequests: () => {
             priceEvidenceRequestCount += 1
         },
@@ -151,6 +161,9 @@ async function installDecisionMocks(page: Page) {
         const url = new URL(route.request().url())
         const pathname = url.pathname
         const method = route.request().method()
+        if (!(await guardOpenApiWriteRequest(route, url, { violations: state.openApiViolations }))) {
+            return
+        }
         const reply = (body: unknown, status = 200) =>
             route.fulfill({
                 status,
@@ -181,12 +194,14 @@ async function installDecisionMocks(page: Page) {
         }
         if (pathname === '/api/decisions/impulses' && method === 'POST') {
             const body = route.request().postDataJSON()
+            state.impulseCreatePayloads.push(body)
             state.idempotencyKeys.push({ path: pathname, key: route.request().headers()['idempotency-key'] })
-            const id = 'imp-new-1'
-            const occurredAt = '2026-12-19T10:00:00Z'
+            const id = state.nextImpulseId()
+            const isBackfill = Boolean(body.backfill)
+            const occurredAt = isBackfill ? '2026-12-18T10:00:00Z' : '2026-12-19T10:00:00Z'
             const cooldownUntil = '2026-12-20T10:00:00Z'
             const v1 = {
-                public_id: 'imp-v1',
+                public_id: `${id}-v1`,
                 version_no: 1,
                 change_kind: 'CREATE' as const,
                 reason: '',
@@ -203,14 +218,14 @@ async function installDecisionMocks(page: Page) {
                 review_note: '',
                 pending_link_note: '',
                 links: [],
-                recorded_at: occurredAt,
+                recorded_at: '2026-12-19T10:00:00Z',
             }
             const detail: ImpulseDetail = {
                 public_id: id,
-                entry_mode: 'LIVE',
-                backfill_reason: '',
+                entry_mode: isBackfill ? 'BACKFILL' : 'LIVE',
+                backfill_reason: body.backfill?.reason ?? '',
                 occurred_at: occurredAt,
-                recorded_at: occurredAt,
+                recorded_at: '2026-12-19T10:00:00Z',
                 contrarian_answer: body.contrarian_answer,
                 current: v1,
                 versions: [v1],
@@ -222,10 +237,10 @@ async function installDecisionMocks(page: Page) {
             state.impulsesById.set(id, detail)
             state.impulseSummaries.unshift({
                 public_id: id,
-                entry_mode: 'LIVE',
-                backfill_reason: '',
+                entry_mode: isBackfill ? 'BACKFILL' : 'LIVE',
+                backfill_reason: body.backfill?.reason ?? '',
                 occurred_at: occurredAt,
-                recorded_at: occurredAt,
+                recorded_at: '2026-12-19T10:00:00Z',
                 contrarian_answer: body.contrarian_answer,
                 version_no: 1,
                 symbol: body.symbol,
@@ -614,5 +629,62 @@ test('mobile bottom nav replaces daily with decisions while keeping daily reacha
     const days = page.locator('main button[aria-pressed]')
     await expect(days.first()).toBeVisible()
     expect(await days.count()).toBeGreaterThanOrEqual(28)
+    await assertNoOverflowAndInkToken(page)
+})
+
+test('impulse minimal required input (all optional fields empty) and backfill mode pass OpenAPI validation', async ({ page }) => {
+    const state = await installDecisionMocks(page)
+
+    // 1. Minimal required fields only: do not open or fill any optional inputs.
+    await page.goto('/decisions/new')
+    await page.getByRole('button', { name: /说不准/ }).click()
+    await page.locator('#impulse-symbol').fill('AAPL')
+    await page.getByRole('button', { name: '买入', exact: true }).click()
+    await page.getByRole('button', { name: '新闻', exact: true }).click()
+    await page.getByRole('button', { name: /先等待/ }).click()
+
+    await expect(page.getByRole('heading', { name: '已进入冷静期', exact: true })).toBeVisible()
+    expect(state.openApiViolations).toEqual([])
+    expect(state.impulseCreatePayloads[0]).toMatchObject({
+        contrarian_answer: 'UNSURE',
+        symbol: 'AAPL',
+        market: 'US',
+        intended_action: 'BUY',
+        trigger_type: 'NEWS',
+        trigger_note: '',
+        intent_note: '',
+        seen_price: null,
+        cooldown_hours: 24,
+        backfill: null,
+    })
+
+    // 2. Backfill mode with all other optional fields left empty.
+    await page.goto('/decisions/new')
+    await page.getByRole('button', { name: /不靠今天的价格变动也想做/ }).click()
+    await page.locator('#impulse-symbol').fill('TSLA')
+    await page.getByRole('button', { name: '加仓', exact: true }).click()
+    await page.getByRole('button', { name: '暴涨追入', exact: true }).click()
+    await page.getByRole('button', { name: /更多选项/ }).click()
+    await page.getByLabel(/这是一条补记/).check()
+    await page.locator('#impulse-backfill-reason').fill('盘中忘记先记，收盘后事后补记')
+    await page.getByRole('button', { name: /先等待/ }).click()
+
+    await expect(page.getByRole('heading', { name: '已进入冷静期', exact: true })).toBeVisible()
+    expect(state.openApiViolations).toEqual([])
+    expect(state.impulseCreatePayloads).toHaveLength(2)
+    expect(state.impulseCreatePayloads[1]).toMatchObject({
+        contrarian_answer: 'WOULD_BUY',
+        symbol: 'TSLA',
+        market: 'US',
+        intended_action: 'ADD',
+        trigger_type: 'SURGE_CHASE',
+        trigger_note: '',
+        intent_note: '',
+        seen_price: null,
+        backfill: {
+            reason: '盘中忘记先记，收盘后事后补记',
+        },
+    })
+    expect(typeof (state.impulseCreatePayloads[1].backfill as { occurred_at?: unknown })?.occurred_at).toBe('string')
     await assertNoOverflowAndInkToken(page)
 })

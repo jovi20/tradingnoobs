@@ -18,6 +18,7 @@
 ## 实施与验证
 
 - FastAPI 保持统一错误响应和请求 ID。前端通过 `frontend/lib/adapters/` 使用读模型，避免扩大[旧类型依赖](./frontend/tests/legacy-ui-boundaries.test.mts)。沿用时间线首页和 `components/ui/`。颜色使用 `app/globals.css` 的语义变量，避免硬编码色值和旧调色板。数字用 `.tn-nums` 或 `font-mono`。图表复用 `ChartFrame`、`chart.v1` 和现有 SVG 渲染器。
+- 前后端写契约采用质量左移（Shift-Left）：前端写请求类型通过 `frontend/tests/openapi-type-sync.test.mts` 强绑定生成的 `frontend/lib/generated/openapi-schema.ts`（`npm run check:openapi-types` 纳入统一门禁）；Playwright e2e 与个人版 SPA mock 经 `frontend/lib/testing/openapi-request-validator.mjs` 校验写请求；新增或修改写表单时覆盖「仅填必填、所有选填留空」用例并保持 `maxLength` 与 `OPENAPI_STRING_MAX_LENGTHS` 一致。
 - [根 README](./README.md#验证命令)列出环境和命令。依赖按后端哈希锁文件与前端 `npm ci` 安装。按风险选择验证，界面改动检查桌面和手机流程，颜色看计算样式。账务、API、迁移变更及提交前跑统一检查，数据库行为用隔离 PostgreSQL 验证。
 - 按[文档分工](./docs/README.md#维护规则)更新对应位置，区分工作树验证和提交证据。保留已有修改及历史计划，未经明确要求不改动或提交 `docs/superpowers/demos/`。
 - 默认在 `dev` 工作。未经明确要求不提交、推送、建 PR、合并、打标签、部署或操作真实用户数据库。

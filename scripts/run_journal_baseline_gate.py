@@ -184,6 +184,10 @@ def _gate_commands() -> list[tuple[str, list[str]]]:
             "frontend_release_contract",
             ["npm", "run", "check:release-contract"],
         ),
+        (
+            "frontend_openapi_types",
+            ["npm", "run", "check:openapi-types"],
+        ),
         ("frontend_test", ["npm", "test"]),
         ("frontend_typecheck", ["npm", "run", "typecheck"]),
         ("frontend_lint", ["npm", "run", "lint"]),

@@ -5,6 +5,7 @@ import type {
     ResearchBriefSummary,
     ResearchExecutionCheckItem,
 } from '../lib/api/research'
+import { guardOpenApiWriteRequest } from './openapi-mock-guard'
 
 const briefSummary: ResearchBriefSummary = {
     id: '2026-12-14-morning',
@@ -145,6 +146,9 @@ const lifecyclePayload = {
 async function installStage2Mocks(page: Page) {
     const links: PositionResearchLinkItem[] = []
     const checks: ResearchExecutionCheckItem[] = []
+    const linkPayloads: Array<Record<string, unknown>> = []
+    const checkPayloads: Array<Record<string, unknown>> = []
+    const openApiViolations: string[] = []
     let comparePayloads: Array<{ profile_ids: string[]; text: string }> = []
 
     await page.addInitScript(() => localStorage.setItem('tradingnoobs_token', 'stage2-test-token'))
@@ -152,6 +156,14 @@ async function installStage2Mocks(page: Page) {
         const url = new URL(route.request().url())
         const path = url.pathname
         const method = route.request().method()
+        if (
+            !(await guardOpenApiWriteRequest(route, url, {
+                allowUnmatchedPaths: ['/api/personal/ai/compare'],
+                violations: openApiViolations,
+            }))
+        ) {
+            return
+        }
         const reply = (body: unknown, status = 200) =>
             route.fulfill({
                 status,
@@ -216,6 +228,7 @@ async function installStage2Mocks(page: Page) {
         }
         if (path === `/api/research/positions/${truthPositionPublicId}/links` && method === 'POST') {
             const body = route.request().postDataJSON()
+            linkPayloads.push(body)
             const created: PositionResearchLinkItem = {
                 public_id: `link-${links.length + 1}`,
                 trading_position_public_id: truthPositionPublicId,
@@ -246,6 +259,7 @@ async function installStage2Mocks(page: Page) {
         }
         if (path === '/api/research/checks' && method === 'POST') {
             const body = route.request().postDataJSON()
+            checkPayloads.push(body)
             const created: ResearchExecutionCheckItem = {
                 public_id: `chk-${checks.length + 1}`,
                 source_system: 'FINHUB',
@@ -345,7 +359,12 @@ async function installStage2Mocks(page: Page) {
         }
         return reply({ detail: `Unexpected request: ${method} ${path}` }, 404)
     })
-    return { getComparePayloads: () => comparePayloads }
+    return {
+        getComparePayloads: () => comparePayloads,
+        getLinkPayloads: () => linkPayloads,
+        getCheckPayloads: () => checkPayloads,
+        getOpenApiViolations: () => openApiViolations,
+    }
 }
 
 async function assertNoHorizontalOverflow(page: Page) {
@@ -366,7 +385,7 @@ test('position lifecycle links Finhub excerpt and runs desensitized GPT x Gemini
     await page.getByLabel('本人计划 / 执行纪律（选填）').fill('原计划不追高，盘中情绪失控买入')
     await page.getByRole('button', { name: '保存研究关联' }).click()
 
-    await expect(section.getByText('事后补记')).toBeVisible()
+    await expect(section.getByText('事后补记', { exact: true })).toBeVisible()
     await expect(section.getByText('计划属事后补记')).toBeVisible()
     await expect(section.getByText('甲守住支撑，乙溢价超 45% 暂不加仓。')).toBeVisible()
 
@@ -420,5 +439,67 @@ test('brief detail records zero-trade execution check and runs cross-review', as
     await expect(panel.getByTestId('cross-review-results')).toBeVisible()
     await expect(panel.getByText('GPT 结论')).toBeVisible()
     await expect(panel.getByText('Gemini 结论')).toBeVisible()
+    await assertNoHorizontalOverflow(page)
+})
+
+test('brief detail saves POST_HOC execution check with all optional fields empty (OpenAPI validated)', async ({ page }) => {
+    const { getCheckPayloads, getOpenApiViolations } = await installStage2Mocks(page)
+    await page.goto('/research/2026-12-14-morning')
+
+    const checkSection = page.getByTestId('brief-execution-check-section')
+    await expect(checkSection).toBeVisible()
+
+    await checkSection.getByRole('button', { name: '记录盘后核对' }).click()
+    const form = page.getByTestId('execution-check-form')
+    await expect(form).toBeVisible()
+
+    // Select POST_HOC ("事后补记") and leave every optional input blank.
+    await form.getByRole('button', { name: '事后补记' }).click()
+    await form.getByRole('button', { name: '保存盘后核对' }).click()
+
+    await expect(form).toBeHidden()
+    await expect(checkSection.getByText('事后补记')).toBeVisible()
+    await expect(checkSection.getByText('按纪律观望（零成交）')).toBeVisible()
+
+    expect(getOpenApiViolations()).toEqual([])
+    expect(getCheckPayloads()).toHaveLength(1)
+    expect(getCheckPayloads()[0]).toMatchObject({
+        brief_id: '2026-12-14-morning',
+        plan_timing: 'POST_HOC',
+        execution_status: 'NO_ACTION_PLANNED',
+        subject_label: '',
+        personal_plan: '',
+        reflection_note: '',
+        next_improvement: '',
+        linked_position_public_ids: [],
+    })
+    await assertNoHorizontalOverflow(page)
+})
+
+test('position lifecycle saves handwritten research excerpt with locator and personal_plan empty (OpenAPI validated)', async ({ page }) => {
+    const { getLinkPayloads, getOpenApiViolations } = await installStage2Mocks(page)
+    await page.goto(`/positions/${truthPositionPublicId}`)
+
+    const section = page.getByTestId('position-research-section')
+    await expect(section).toBeVisible()
+    await section.getByRole('button', { name: '关联研究' }).click()
+    const form = page.getByTestId('position-research-link-form')
+    await expect(form).toBeVisible()
+
+    // Handwrite excerpt directly without clicking quick-fill (so locator stays empty) and leave personal_plan empty.
+    await page.getByLabel('冻结保存的研究原文片段（必填）').fill('手写摘录：溢价超 45% 不追高')
+    await page.getByRole('button', { name: '保存研究关联' }).click()
+
+    await expect(form).toBeHidden()
+    await expect(section.getByText('手写摘录：溢价超 45% 不追高')).toBeVisible()
+
+    expect(getOpenApiViolations()).toEqual([])
+    expect(getLinkPayloads()).toHaveLength(1)
+    expect(getLinkPayloads()[0]).toMatchObject({
+        brief_id: '2026-12-14-morning',
+        excerpt: '手写摘录：溢价超 45% 不追高',
+        locator: '',
+        personal_plan: '',
+    })
     await assertNoHorizontalOverflow(page)
 })

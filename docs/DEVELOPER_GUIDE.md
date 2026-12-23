@@ -131,6 +131,12 @@ Owner/tenant 边界遵循同一合同：普通 API 对非当前用户的 public 
 - `frontend/tests/legacy-ui-boundaries.test.mts` 会阻止 raw legacy trading DTO import 继续扩散。
 - 这些 allowlist 只限制 DTO import 位置，不为任何 public legacy mutation 提供 migration fallback 权限。
 
+前后端写契约左移（Shift-Left）边界：
+- `frontend/scripts/generate-openapi-types.mjs` 从 `backend/openapi/journal-baseline.openapi.json` 零依赖生成 `frontend/lib/generated/openapi-schema.ts`（含 `OpenAPISchemas`、`OpenAPIRequestBodies`、`OPENAPI_STRING_MAX_LENGTHS`）；`npm run check:openapi-types` 已纳入 `scripts/run_journal_baseline_gate.py`。
+- `frontend/tests/openapi-type-sync.test.mts` 纳入 `tsc --noEmit`，将前端写请求输入类型强绑定到 OpenAPI schema（区分非空 `string` 与 `string | null` 并拦截多余字段）；`frontend/tests/openapi-max-length-sync.test.mts` 校验关键表单的 `maxLength` 与 `OPENAPI_STRING_MAX_LENGTHS` 一致。
+- Playwright e2e（`frontend/e2e/openapi-mock-guard.ts`）与个人版 SPA `deployment/personal/web/decisions.test.cjs` 的 mock API 路由均通过 `frontend/lib/testing/openapi-request-validator.mjs` 校验 `POST`/`PATCH`/`PUT` 写请求，不符合 OpenAPI 契约时返回 `422` 并直接断言失败。
+- 新增或改动写表单时，需覆盖「仅填必填、所有选填留空」回归用例，并禁止将后端非空字符串字段发送为 `null`。
+
 ---
 
 ## 5. 核心业务模块现状

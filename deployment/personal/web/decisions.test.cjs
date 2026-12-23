@@ -2,6 +2,12 @@
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const path = require('node:path')
+const { pathToFileURL } = require('node:url')
+
+const WRITE_METHODS = new Set(['POST', 'PATCH', 'PUT'])
+const validatorModuleUrl = pathToFileURL(
+    path.resolve(__dirname, '../../../frontend/lib/testing/openapi-request-validator.mjs'),
+).href
 
 function makeInitialState() {
     const week = {
@@ -126,14 +132,14 @@ async function assertLayoutAndTokenColor(page, headingLocator) {
     }
 }
 
-async function runFlow(browser, { width, height, priceEvidenceEnabled }) {
+async function runFlow(browser, { width, height, priceEvidenceEnabled }, openApiValidator) {
     const page = await browser.newPage({ viewport: { width, height } })
     page.setDefaultTimeout(6000)
     const state = makeInitialState()
     const errors = []
     page.on('pageerror', err => errors.push(err.message))
 
-    await page.route('**/*', route => {
+    await page.route('**/*', async route => {
         const request = route.request()
         const url = new URL(request.url())
         const name = url.pathname
@@ -149,6 +155,28 @@ async function runFlow(browser, { width, height, priceEvidenceEnabled }) {
                 contentType: 'application/json',
                 body: JSON.stringify(body),
             })
+
+        if (WRITE_METHODS.has(method.toUpperCase())) {
+            let parsedBody = undefined
+            const rawBody = request.postData()
+            if (rawBody !== null && rawBody !== '') {
+                parsedBody = request.postDataJSON()
+            }
+            const validation = openApiValidator.validateOpenApiRequest({
+                method,
+                path: name,
+                headers: request.headers(),
+                query: url.searchParams,
+                body: parsedBody,
+                allowUnmatchedPaths: ['/api/auth/access-session'],
+            })
+            if (!validation.ok) {
+                const failure = openApiValidator.formatOpenApiValidationFailure(validation)
+                errors.push(failure)
+                await reply({ detail: validation.errors }, 422)
+                throw new Error(failure)
+            }
+        }
 
         if (name === '/api/auth/access-session') return reply({ access_token: 'spa-token' })
         if (name === '/api/auth/me') {
@@ -595,12 +623,13 @@ async function runFlow(browser, { width, height, priceEvidenceEnabled }) {
 }
 
 ;(async () => {
+    const openApiValidator = await import(validatorModuleUrl)
     const browser = await chromium.launch()
     try {
-        await runFlow(browser, { width: 1366, height: 768, priceEvidenceEnabled: false })
-        await runFlow(browser, { width: 390, height: 844, priceEvidenceEnabled: false })
-        await runFlow(browser, { width: 1366, height: 768, priceEvidenceEnabled: true })
-        await runFlow(browser, { width: 390, height: 844, priceEvidenceEnabled: true })
+        await runFlow(browser, { width: 1366, height: 768, priceEvidenceEnabled: false }, openApiValidator)
+        await runFlow(browser, { width: 390, height: 844, priceEvidenceEnabled: false }, openApiValidator)
+        await runFlow(browser, { width: 1366, height: 768, priceEvidenceEnabled: true }, openApiValidator)
+        await runFlow(browser, { width: 390, height: 844, priceEvidenceEnabled: true }, openApiValidator)
     } finally {
         await browser.close()
     }

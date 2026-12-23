@@ -4,6 +4,7 @@ import type {
     ResearchBriefSummary,
     ResearchFeedIndexResponse,
 } from '../lib/api/research'
+import { guardOpenApiWriteRequest } from './openapi-mock-guard'
 
 const sampleBriefs: ResearchBriefSummary[] = [
     {
@@ -139,6 +140,7 @@ async function installMocks(page: Page, unavailable = false) {
     await page.route('**/api/**', async (route) => {
         const url = new URL(route.request().url())
         const path = url.pathname
+        if (!(await guardOpenApiWriteRequest(route, url))) return
         const reply = (body: unknown, status = 200) => route.fulfill({
             status,
             contentType: 'application/json',
