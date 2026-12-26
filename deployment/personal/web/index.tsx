@@ -46,19 +46,113 @@ function CurrentPage() {
     return <Product>{Page === Settings && <ServiceLink />}<Page key={key} /></Product>
 }
 
+const AUTH_RETRY_DELAYS_MS = [300, 700, 1500]
+const TRANSIENT_AUTH_STATUSES = new Set([403, 502, 503, 504])
+
+function readStoredToken(key: string): string | null {
+    try {
+        return localStorage.getItem(key)
+    } catch {
+        return null
+    }
+}
+
+function writeStoredToken(key: string, value: string): void {
+    try {
+        localStorage.setItem(key, value)
+    } catch {
+        // Ignore storage errors (e.g. private browsing or disabled storage).
+    }
+}
+
+function sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+async function fetchAuthWithRetry(input: string, init: RequestInit): Promise<Response> {
+    let lastError: unknown
+    for (let attempt = 0; attempt <= AUTH_RETRY_DELAYS_MS.length; attempt++) {
+        try {
+            const response = await fetch(input, init)
+            if (!TRANSIENT_AUTH_STATUSES.has(response.status) || attempt === AUTH_RETRY_DELAYS_MS.length) {
+                return response
+            }
+        } catch (error) {
+            lastError = error
+            if (attempt === AUTH_RETRY_DELAYS_MS.length) {
+                throw lastError
+            }
+        }
+        await sleep(AUTH_RETRY_DELAYS_MS[attempt])
+    }
+    throw lastError ?? new Error('Auth request failed')
+}
+
+function getSafeReconnectHref(): string {
+    const normalizedPath = '/' + (location.pathname || '').replace(/^\/+/, '')
+    const candidate = `${normalizedPath}${location.search || ''}${location.hash || ''}`
+    try {
+        const resolved = new URL(candidate, location.origin)
+        if (resolved.origin === location.origin) {
+            return `${resolved.pathname}${resolved.search}${resolved.hash}`
+        }
+    } catch {
+        // Fallback to root if location cannot be resolved safely.
+    }
+    return '/'
+}
+
+function renderBootstrapFallback(): void {
+    const root = document.getElementById('root')
+    if (!root) return
+    const container = document.createElement('div')
+    container.className = 'min-h-screen flex items-center justify-center bg-canvas px-4 text-sm text-ink'
+
+    const message = document.createElement('p')
+    message.append(document.createTextNode('暂时无法连接私人日志。'))
+
+    const reconnectLink = document.createElement('a')
+    reconnectLink.setAttribute('href', getSafeReconnectHref())
+    reconnectLink.textContent = '重新连接'
+    reconnectLink.className = 'underline underline-offset-4'
+    reconnectLink.addEventListener('click', (event) => {
+        event.preventDefault()
+        location.reload()
+    })
+
+    const separator = document.createTextNode(' · ')
+
+    const logoutLink = document.createElement('a')
+    logoutLink.setAttribute('href', '/cdn-cgi/access/logout')
+    logoutLink.textContent = '重新验证邮箱'
+    logoutLink.className = 'underline underline-offset-4'
+
+    message.append(reconnectLink, separator, logoutLink)
+    container.append(message)
+    root.replaceChildren(container)
+}
+
 async function start() {
     const path = location.pathname.replace(/\/+$/, '')
     if (!path || path === '/login' || path === '/register') history.replaceState(null,'','/timeline')
     const key = 'tradingnoobs_token'
-    let token = localStorage.getItem(key)
-    const session = token && await fetch('/api/auth/me', {headers: {Authorization:'Bearer '+token}, cache:'no-store'})
+    let token = readStoredToken(key)
+    const session = token
+        ? await fetchAuthWithRetry('/api/auth/me', {
+            headers: {Authorization: 'Bearer ' + token},
+            cache: 'no-store',
+        })
+        : null
     if (!session || session.status === 401) {
-        const res = await fetch('/api/auth/access-session', {method:'POST', cache:'no-store'})
+        const res = await fetchAuthWithRetry('/api/auth/access-session', {
+            method: 'POST',
+            cache: 'no-store',
+        })
         if (!res.ok) throw Error('Login failed')
         const data = await res.json()
         if (!data.access_token) throw Error('No session')
         token = data.access_token
-        localStorage.setItem(key, token)
+        writeStoredToken(key, token)
     } else if (!session.ok) throw Error('Session unavailable')
     let effectiveCapabilities: Record<string, unknown> | undefined
     try {
@@ -80,5 +174,5 @@ async function start() {
     )
 }
 start().catch(() => {
-    document.getElementById('root')!.innerHTML = '暂时无法连接私人日志。<a href="/">重新连接</a> · <a href="/cdn-cgi/access/logout">重新验证邮箱</a>'
+    renderBootstrapFallback()
 })

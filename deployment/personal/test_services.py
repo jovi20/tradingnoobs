@@ -713,3 +713,393 @@ def test_personal_compose_and_mac_allowlist_boundaries():
     assert 'DEPLOYMENT_CAPABILITY_ALLOWLIST: "DECISION_PRICE_EVIDENCE"' in personal_compose
     assert 'MARKET' not in personal_compose
     assert 'DEPLOYMENT_CAPABILITY_ALLOWLIST=""' in mac_launcher
+
+
+# --- Personal Access JWT / JWKS / CORS hardening tests ---
+
+def _b64url_uint(value: int) -> str:
+    import base64
+    length = (value.bit_length() + 7) // 8 or 1
+    return base64.urlsafe_b64encode(value.to_bytes(length, 'big')).rstrip(b'=').decode('ascii')
+
+
+_TEST_RSA_KEYPAIRS: dict[str, tuple[str, dict]] = {}
+
+
+def _get_test_rsa_keypair(kid: str) -> tuple[str, dict]:
+    cached = _TEST_RSA_KEYPAIRS.get(kid)
+    if cached is not None:
+        return cached
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pub_numbers = private_key.public_key().public_numbers()
+    private_pem = private_key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    ).decode('ascii')
+    jwk = {
+        'kty': 'RSA',
+        'kid': kid,
+        'use': 'sig',
+        'alg': 'RS256',
+        'n': _b64url_uint(pub_numbers.n),
+        'e': _b64url_uint(pub_numbers.e),
+    }
+    pair = (private_pem, jwk)
+    _TEST_RSA_KEYPAIRS[kid] = pair
+    return pair
+
+
+def _sign_access_jwt(
+    kid: str,
+    *,
+    nbf_offset: int | None = 0,
+    exp_offset: int = 300,
+    issuer: str = 'https://access.example.invalid',
+    audience: str = 'test-aud',
+    email: str = 'owner@example.invalid',
+    token_type: str = 'app',
+) -> str:
+    import time
+    from jose import jwt
+
+    private_pem, _ = _get_test_rsa_keypair(kid)
+    now = int(time.time())
+    claims: dict[str, object] = {
+        'iss': issuer,
+        'aud': audience,
+        'email': email,
+        'type': token_type,
+        'iat': now,
+        'exp': now + exp_offset,
+    }
+    if nbf_offset is not None:
+        claims['nbf'] = now + nbf_offset
+    return jwt.encode(claims, private_pem, algorithm='RS256', headers={'kid': kid})
+
+
+def _install_mock_jwks(serve_mod, monkeypatch, handler):
+    """Patch serve_mod.httpx.AsyncClient to delegate GET requests to an async/sync handler."""
+    import inspect
+    import httpx
+
+    calls = []
+
+    class FakeResponse:
+        def __init__(self, payload, status_code=200):
+            self._payload = payload
+            self.status_code = status_code
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                request = httpx.Request('GET', 'https://access.example.invalid/cdn-cgi/access/certs')
+                response = httpx.Response(self.status_code, request=request)
+                raise httpx.HTTPStatusError('upstream error', request=request, response=response)
+
+        def json(self):
+            return self._payload
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            self.timeout = kwargs.get('timeout')
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url):
+            calls.append(url)
+            outcome = handler(len(calls), url)
+            if inspect.isawaitable(outcome):
+                outcome = await outcome
+            if isinstance(outcome, BaseException):
+                raise outcome
+            if isinstance(outcome, tuple):
+                return FakeResponse(outcome[0], status_code=outcome[1])
+            return FakeResponse(outcome)
+
+    monkeypatch.setattr(serve_mod.httpx, 'AsyncClient', FakeAsyncClient)
+    return calls
+
+
+def _reset_jwks_state(serve_mod):
+    serve_mod.keys = {}
+    serve_mod.expires = 0.0
+    serve_mod.last_jwks_refresh = None
+
+
+def _attach_probe_routes(serve_mod):
+    @serve_mod.app.get('/api/_test/access-probe')
+    def _access_probe():
+        return {'ok': True}
+
+    @serve_mod.app.post('/api/_test/cors-probe')
+    def _cors_probe():
+        return {'ok': True}
+
+
+def test_access_jwt_nbf_leeway_accepts_minor_clock_lag(serve_env, monkeypatch):
+    serve_mod, _, _ = serve_env
+    _attach_probe_routes(serve_mod)
+    _reset_jwks_state(serve_mod)
+    monkeypatch.setattr(serve_mod, 'JWKS_RETRY_DELAY_SECONDS', 0)
+
+    _, jwk = _get_test_rsa_keypair('kid-leeway')
+    calls = _install_mock_jwks(serve_mod, monkeypatch, lambda _n, _u: {'keys': [jwk]})
+    token = _sign_access_jwt('kid-leeway', nbf_offset=15, exp_offset=300)
+
+    with TestClient(serve_mod.app) as client:
+        res = client.get('/api/_test/access-probe', headers={'cf-access-jwt-assertion': token})
+    assert res.status_code == 200
+    assert res.json() == {'ok': True}
+    assert len(calls) == 1
+
+
+def test_access_jwt_rejects_expired_future_nbf_and_invalid_claims(serve_env, monkeypatch, caplog):
+    serve_mod, _, _ = serve_env
+    _attach_probe_routes(serve_mod)
+    _reset_jwks_state(serve_mod)
+    monkeypatch.setattr(serve_mod, 'JWKS_RETRY_DELAY_SECONDS', 0)
+
+    _, jwk = _get_test_rsa_keypair('kid-reject')
+    _install_mock_jwks(serve_mod, monkeypatch, lambda _n, _u: {'keys': [jwk]})
+
+    cases = [
+        _sign_access_jwt('kid-reject', nbf_offset=120, exp_offset=600),
+        _sign_access_jwt('kid-reject', nbf_offset=-300, exp_offset=-120),
+        _sign_access_jwt('kid-reject', token_type='service'),
+        _sign_access_jwt('kid-reject', email='intruder@example.invalid'),
+        _sign_access_jwt('kid-reject', audience='wrong-aud'),
+        _sign_access_jwt('kid-reject', issuer='https://wrong-issuer.example.invalid'),
+        'not-a-jwt-token',
+    ]
+
+    caplog.clear()
+    with caplog.at_level('WARNING'):
+        with TestClient(serve_mod.app) as client:
+            for bad_token in cases:
+                res = client.get('/api/_test/access-probe', headers={'cf-access-jwt-assertion': bad_token})
+                assert res.status_code == 403
+                assert res.json() == {'detail': 'Access required'}
+            missing = client.get('/api/_test/access-probe')
+            assert missing.status_code == 403
+            assert missing.json() == {'detail': 'Access required'}
+
+    assert 'Access rejected:' in caplog.text
+    for bad_token in cases:
+        assert bad_token not in caplog.text
+    assert 'owner@example.invalid' not in caplog.text
+    assert 'intruder@example.invalid' not in caplog.text
+
+
+def test_access_jwks_kid_rotation_refreshes_once_after_cooldown(serve_env, monkeypatch):
+    serve_mod, _, _ = serve_env
+    _attach_probe_routes(serve_mod)
+    _reset_jwks_state(serve_mod)
+    monkeypatch.setattr(serve_mod, 'JWKS_RETRY_DELAY_SECONDS', 0)
+
+    clock = [1000.0]
+    monkeypatch.setattr(serve_mod.time, 'monotonic', lambda: clock[0])
+
+    _, jwk_old = _get_test_rsa_keypair('kid-rot-old')
+    _, jwk_new = _get_test_rsa_keypair('kid-rot-new')
+    upstream_keys = [[jwk_old]]
+
+    calls = _install_mock_jwks(serve_mod, monkeypatch, lambda _n, _u: {'keys': list(upstream_keys[0])})
+
+    old_token = _sign_access_jwt('kid-rot-old')
+    new_token = _sign_access_jwt('kid-rot-new')
+
+    with TestClient(serve_mod.app) as client:
+        first = client.get('/api/_test/access-probe', headers={'cf-access-jwt-assertion': old_token})
+        assert first.status_code == 200
+        assert len(calls) == 1
+
+        # Advance past 30s cooldown while remaining well inside 600s cache TTL.
+        clock[0] = 1035.0
+        upstream_keys[0] = [jwk_old, jwk_new]
+
+        rotated = client.get('/api/_test/access-probe', headers={'cf-access-jwt-assertion': new_token})
+        assert rotated.status_code == 200
+        assert len(calls) == 2
+
+        # Subsequent request with rotated kid is served from cache without refetching.
+        cached = client.get('/api/_test/access-probe', headers={'cf-access-jwt-assertion': new_token})
+        assert cached.status_code == 200
+        assert len(calls) == 2
+
+
+def test_access_jwks_unknown_kid_throttled_by_cooldown(serve_env, monkeypatch):
+    serve_mod, _, _ = serve_env
+    _attach_probe_routes(serve_mod)
+    _reset_jwks_state(serve_mod)
+    monkeypatch.setattr(serve_mod, 'JWKS_RETRY_DELAY_SECONDS', 0)
+
+    clock = [2000.0]
+    monkeypatch.setattr(serve_mod.time, 'monotonic', lambda: clock[0])
+
+    _, jwk_old = _get_test_rsa_keypair('kid-valid-base')
+    calls = _install_mock_jwks(serve_mod, monkeypatch, lambda _n, _u: {'keys': [jwk_old]})
+
+    valid_token = _sign_access_jwt('kid-valid-base')
+    forged_tokens = [_sign_access_jwt(f'kid-forged-{i}') for i in range(5)]
+
+    with TestClient(serve_mod.app) as client:
+        assert client.get('/api/_test/access-probe', headers={'cf-access-jwt-assertion': valid_token}).status_code == 200
+        assert len(calls) == 1
+
+        # Inside cooldown window: unknown kid must not hit upstream JWKS.
+        clock[0] = 2010.0
+        res_in_cooldown = client.get('/api/_test/access-probe', headers={'cf-access-jwt-assertion': forged_tokens[0]})
+        assert res_in_cooldown.status_code == 403
+        assert len(calls) == 1
+
+        # After cooldown window: a burst of forged kids may trigger at most 1 refresh.
+        clock[0] = 2035.0
+        for forged in forged_tokens[1:]:
+            res = client.get('/api/_test/access-probe', headers={'cf-access-jwt-assertion': forged})
+            assert res.status_code == 403
+            assert res.json() == {'detail': 'Access required'}
+        assert len(calls) == 2
+
+
+def test_access_jwks_retry_and_503_unavailable_without_sensitive_leak(serve_env, monkeypatch, caplog):
+    import httpx
+
+    serve_mod, _, _ = serve_env
+    _attach_probe_routes(serve_mod)
+    _reset_jwks_state(serve_mod)
+    monkeypatch.setattr(serve_mod, 'JWKS_RETRY_DELAY_SECONDS', 0)
+
+    _, jwk = _get_test_rsa_keypair('kid-retry')
+    token = _sign_access_jwt('kid-retry')
+
+    # 1. First fetch fails with network timeout, retry succeeds -> 200.
+    calls_retry = _install_mock_jwks(
+        serve_mod,
+        monkeypatch,
+        lambda n, _u: httpx.ConnectTimeout('transient timeout') if n == 1 else {'keys': [jwk]},
+    )
+    with TestClient(serve_mod.app) as client:
+        recovered = client.get('/api/_test/access-probe', headers={'cf-access-jwt-assertion': token})
+    assert recovered.status_code == 200
+    assert len(calls_retry) == 2
+
+    # 2. Both attempts fail -> 503 with redacted warning logs (no token, email, or error message detail).
+    _reset_jwks_state(serve_mod)
+    sensitive_detail = 'upstream-leak-sentinel-xyz987'
+    calls_down = _install_mock_jwks(
+        serve_mod,
+        monkeypatch,
+        lambda _n, _u: httpx.ConnectError(f'connect failed {sensitive_detail} owner@example.invalid'),
+    )
+    caplog.clear()
+    with caplog.at_level('WARNING'):
+        with TestClient(serve_mod.app) as client:
+            unavailable = client.get('/api/_test/access-probe', headers={'cf-access-jwt-assertion': token})
+    assert unavailable.status_code == 503
+    assert unavailable.json() == {'detail': 'Access verification temporarily unavailable'}
+    assert len(calls_down) == 2
+    assert 'Access JWKS unavailable' in caplog.text
+    assert 'ConnectError' in caplog.text
+    assert token not in caplog.text
+    assert token.split('.')[2] not in caplog.text
+    assert 'owner@example.invalid' not in caplog.text
+    assert sensitive_detail not in caplog.text
+
+
+def test_access_jwks_concurrent_expiry_uses_singleflight_lock_across_loops(serve_env, monkeypatch):
+    import asyncio
+
+    serve_mod, _, _ = serve_env
+    _reset_jwks_state(serve_mod)
+    monkeypatch.setattr(serve_mod, 'JWKS_RETRY_DELAY_SECONDS', 0)
+
+    _, jwk = _get_test_rsa_keypair('kid-concurrent')
+    token = _sign_access_jwt('kid-concurrent')
+
+    async def slow_jwks(_n, _u):
+        await asyncio.sleep(0.03)
+        return {'keys': [jwk]}
+
+    calls = _install_mock_jwks(serve_mod, monkeypatch, slow_jwks)
+
+    async def run_burst(count: int):
+        return await asyncio.gather(*(serve_mod.authorized(token) for _ in range(count)))
+
+    first_results = asyncio.run(run_burst(8))
+    assert first_results == [True] * 8
+    assert len(calls) == 1
+
+    # Force expiry and run another concurrent burst in a brand-new event loop.
+    serve_mod.expires = 0.0
+    second_results = asyncio.run(run_burst(4))
+    assert second_results == [True] * 4
+    assert len(calls) == 2
+
+
+def test_private_only_cors_origins_multi_value_and_single_value(serve_env, monkeypatch):
+    serve_mod, _, _ = serve_env
+    _attach_probe_routes(serve_mod)
+    _reset_jwks_state(serve_mod)
+    monkeypatch.setattr(serve_mod, 'JWKS_RETRY_DELAY_SECONDS', 0)
+
+    _, jwk = _get_test_rsa_keypair('kid-cors')
+    _install_mock_jwks(serve_mod, monkeypatch, lambda _n, _u: {'keys': [jwk]})
+    token = _sign_access_jwt('kid-cors')
+
+    monkeypatch.setenv(
+        'CORS_ORIGINS',
+        ' https://tn.101465.xyz/ , https://journal-alt.example.invalid/ , ',
+    )
+    with TestClient(serve_mod.app) as client:
+        for allowed in (
+            'https://tn.101465.xyz',
+            'https://tn.101465.xyz/',
+            'https://journal-alt.example.invalid',
+            ' https://journal-alt.example.invalid/ ',
+        ):
+            res = client.post(
+                '/api/_test/cors-probe',
+                headers={'cf-access-jwt-assertion': token, 'origin': allowed},
+            )
+            assert res.status_code == 200, f'expected allowed origin {allowed!r}'
+
+        for denied in (
+            'https://tn.101465.xyz.evil.invalid',
+            'http://tn.101465.xyz',
+            'https://evil.example.invalid',
+            '',
+        ):
+            res = client.post(
+                '/api/_test/cors-probe',
+                headers={'cf-access-jwt-assertion': token, 'origin': denied},
+            )
+            assert res.status_code == 403, f'expected denied origin {denied!r}'
+            assert res.json() == {'detail': 'Invalid origin'}
+
+        missing_origin = client.post(
+            '/api/_test/cors-probe',
+            headers={'cf-access-jwt-assertion': token},
+        )
+        assert missing_origin.status_code == 403
+        assert missing_origin.json() == {'detail': 'Invalid origin'}
+
+        # Legacy single-value format remains compatible.
+        monkeypatch.setenv('CORS_ORIGINS', 'https://tn.101465.xyz')
+        ok_single = client.post(
+            '/api/_test/cors-probe',
+            headers={'cf-access-jwt-assertion': token, 'origin': 'https://tn.101465.xyz'},
+        )
+        assert ok_single.status_code == 200
+        denied_single = client.post(
+            '/api/_test/cors-probe',
+            headers={'cf-access-jwt-assertion': token, 'origin': 'https://journal-alt.example.invalid'},
+        )
+        assert denied_single.status_code == 403
+        assert denied_single.json() == {'detail': 'Invalid origin'}

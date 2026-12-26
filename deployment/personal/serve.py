@@ -1,4 +1,5 @@
 """Personal deployment only. Both Cloudflare Access and the app session must pass."""
+import asyncio
 import logging
 import os
 import secrets
@@ -6,6 +7,7 @@ import subprocess
 import sys
 import threading
 import time
+import weakref
 
 import httpx
 import uvicorn
@@ -39,34 +41,192 @@ OWNER = normalize_email(os.environ['OWNER_EMAIL'])
 ISSUER = os.environ['ACCESS_ISSUER']
 AUD = os.environ['ACCESS_AUD']
 app.include_router(personal_router)
-keys = {}
-expires = 0
+
+JWT_LEEWAY_SECONDS = 60
+JWKS_CACHE_TTL_SECONDS = 600
+JWKS_REFRESH_COOLDOWN_SECONDS = 30
+JWKS_TIMEOUT_SECONDS = 6
+JWKS_RETRY_DELAY_SECONDS = 0.3
+JWKS_MAX_ATTEMPTS = 2
+
+keys: dict[str, dict] = {}
+expires: float = 0.0
+last_jwks_refresh: float | None = None
+_jwks_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+class AccessVerificationUnavailable(Exception):
+    """Raised when Cloudflare Access JWKS cannot be fetched to verify a token."""
+
+
+def _get_jwks_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _jwks_locks.get(loop)
+    if lock is None:
+        lock = asyncio.Lock()
+        _jwks_locks[loop] = lock
+    return lock
+
+
+def _cooldown_elapsed(now: float) -> bool:
+    return last_jwks_refresh is None or (now - last_jwks_refresh) >= JWKS_REFRESH_COOLDOWN_SECONDS
+
+
+def _normalize_origin(value: str | None) -> str:
+    if not isinstance(value, str):
+        return ''
+    return value.strip().rstrip('/')
+
+
+def _allowed_origins() -> set[str]:
+    raw = os.environ.get('CORS_ORIGINS', '')
+    return {
+        normalized
+        for part in raw.split(',')
+        if (normalized := _normalize_origin(part))
+    }
+
+
+def _is_allowed_origin(origin: str | None) -> bool:
+    normalized = _normalize_origin(origin)
+    return bool(normalized) and normalized in _allowed_origins()
+
+
+async def _fetch_jwks() -> dict[str, dict]:
+    url = ISSUER.rstrip('/') + '/cdn-cgi/access/certs'
+    last_error: Exception | None = None
+    for attempt in range(1, JWKS_MAX_ATTEMPTS + 1):
+        try:
+            async with httpx.AsyncClient(timeout=JWKS_TIMEOUT_SECONDS) as client:
+                result = await client.get(url)
+                result.raise_for_status()
+                payload = result.json()
+            raw_keys = payload.get('keys') if isinstance(payload, dict) else None
+            if not isinstance(raw_keys, list):
+                raise ValueError('invalid_jwks_payload')
+            parsed = {
+                k['kid']: k
+                for k in raw_keys
+                if isinstance(k, dict)
+                and k.get('kty') == 'RSA'
+                and isinstance(k.get('kid'), str)
+                and k['kid']
+            }
+            if not parsed:
+                raise ValueError('empty_jwks')
+            return parsed
+        except (httpx.HTTPError, ValueError, TypeError, KeyError) as error:
+            last_error = error
+            logging.warning(
+                'Access JWKS fetch failed: reason=upstream_error attempt=%d/%d error=%s',
+                attempt,
+                JWKS_MAX_ATTEMPTS,
+                type(error).__name__,
+            )
+            if attempt < JWKS_MAX_ATTEMPTS and JWKS_RETRY_DELAY_SECONDS > 0:
+                await asyncio.sleep(JWKS_RETRY_DELAY_SECONDS)
+    logging.warning(
+        'Access JWKS unavailable: reason=jwks_unavailable error=%s',
+        type(last_error).__name__ if last_error is not None else 'UnknownError',
+    )
+    raise AccessVerificationUnavailable('jwks_unavailable')
+
+
+async def _resolve_signing_key(kid: str) -> dict | None:
+    global keys, expires, last_jwks_refresh
+    now = time.monotonic()
+    if not keys or now >= expires:
+        async with _get_jwks_lock():
+            now = time.monotonic()
+            if not keys or now >= expires:
+                fetched = await _fetch_jwks()
+                refreshed_at = time.monotonic()
+                keys = fetched
+                expires = refreshed_at + JWKS_CACHE_TTL_SECONDS
+                last_jwks_refresh = refreshed_at
+
+    key = keys.get(kid)
+    if key is not None:
+        return key
+
+    now = time.monotonic()
+    if _cooldown_elapsed(now):
+        async with _get_jwks_lock():
+            key = keys.get(kid)
+            if key is not None:
+                return key
+            now = time.monotonic()
+            if _cooldown_elapsed(now):
+                fetched = await _fetch_jwks()
+                refreshed_at = time.monotonic()
+                keys = fetched
+                expires = refreshed_at + JWKS_CACHE_TTL_SECONDS
+                last_jwks_refresh = refreshed_at
+                key = keys.get(kid)
+    return key
 
 
 async def authorized(token):
-    global keys, expires
-    if not token or not OWNER or not AUD:
+    if not token or not isinstance(token, str) or not OWNER or not AUD:
+        logging.warning('Access rejected: reason=missing_token_or_config')
         return False
     try:
-        if time.monotonic() >= expires:
-            async with httpx.AsyncClient(timeout=6) as client:
-                result = await client.get(ISSUER + '/cdn-cgi/access/certs')
-                result.raise_for_status()
-                keys = {k['kid']: k for k in result.json()['keys'] if k['kty'] == 'RSA'}
-                expires = time.monotonic() + 600
-        key = keys[jwt.get_unverified_header(token)['kid']]
-        claims = jwt.decode(token, key, algorithms=['RS256'], issuer=ISSUER, audience=AUD,
-                            options={'require_exp': True, 'require_aud': True, 'require_iss': True})
-        return claims.get('type') == 'app' and normalize_email(claims.get('email', '')) == OWNER
-    except (JOSEError, ValueError, TypeError, KeyError, AttributeError, httpx.HTTPError):
+        header = jwt.get_unverified_header(token)
+        kid = header.get('kid') if isinstance(header, dict) else None
+        if not isinstance(kid, str) or not kid:
+            logging.warning('Access rejected: reason=invalid_header error=MissingKid')
+            return False
+    except (JOSEError, ValueError, TypeError, KeyError, AttributeError) as error:
+        logging.warning('Access rejected: reason=invalid_header error=%s', type(error).__name__)
         return False
+
+    key = await _resolve_signing_key(kid)
+    if key is None:
+        logging.warning('Access rejected: reason=unknown_kid')
+        return False
+
+    try:
+        claims = jwt.decode(
+            token,
+            key,
+            algorithms=['RS256'],
+            issuer=ISSUER,
+            audience=AUD,
+            options={
+                'require_exp': True,
+                'require_aud': True,
+                'require_iss': True,
+                'verify_exp': True,
+                'verify_nbf': True,
+                'leeway': JWT_LEEWAY_SECONDS,
+            },
+        )
+    except (JOSEError, ValueError, TypeError, KeyError, AttributeError) as error:
+        logging.warning('Access rejected: reason=jwt_invalid error=%s', type(error).__name__)
+        return False
+
+    email = claims.get('email')
+    if claims.get('type') != 'app' or not isinstance(email, str) or normalize_email(email) != OWNER:
+        logging.warning('Access rejected: reason=claim_mismatch')
+        return False
+    return True
 
 
 @app.middleware('http')
 async def private_only(request: Request, call_next):
-    if not await authorized(request.headers.get('cf-access-jwt-assertion')):
+    try:
+        is_authorized = await authorized(request.headers.get('cf-access-jwt-assertion'))
+    except AccessVerificationUnavailable:
+        return JSONResponse(
+            {'detail': 'Access verification temporarily unavailable'},
+            status_code=503,
+            headers={'Cache-Control': 'private, no-store'},
+        )
+    if not is_authorized:
         return JSONResponse({'detail': 'Access required'}, status_code=403)
-    if request.method not in ('GET', 'HEAD') and request.headers.get('origin') != os.environ['CORS_ORIGINS']:
+    if request.method not in ('GET', 'HEAD') and not _is_allowed_origin(request.headers.get('origin')):
         return JSONResponse({'detail': 'Invalid origin'}, status_code=403)
     if request.url.path.rstrip('/') in ('/api/auth/register', '/api/auth/login', '/api/auth/change-password'):
         return JSONResponse({'detail': 'Access login only'}, status_code=403)
